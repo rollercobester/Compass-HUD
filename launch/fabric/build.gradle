@@ -1,0 +1,51 @@
+// 26.1+ is unobfuscated, which needs Loom's other plugin.
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version '1.20.2' apply false
+	id 'net.fabricmc.fabric-loom' version '1.20.2' apply false
+}
+
+apply from: '../catalog.gradle'
+
+def unobfuscated = !launchMc.startsWith('1.')
+apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${launchMc}"
+	if (unobfuscated) {
+		implementation "net.fabricmc:fabric-loader:${launchLoader}"
+	} else {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${launchLoader}"
+	}
+	launchFabricMods.each { productionRuntimeMods it }
+}
+
+def launcher = javaToolchains.launcherFor {
+	languageVersion = JavaLanguageVersion.of(launchJava)
+}
+
+// Loom registers its jar tasks in afterEvaluate, and the production task looks them up
+// from its constructor. Registering here means the lookup happens after Loom has created them.
+afterEvaluate {
+	tasks.register('runGame', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+		mods.setFrom([launchModJar])
+		mods.from(configurations.named('productionRuntimeMods'))
+		runDir = layout.projectDirectory.dir("runs/${launchMc}")
+		useXVFB = false
+		javaLauncher = launcher
+	}
+}

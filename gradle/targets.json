@@ -1,0 +1,24 @@
+{
+  "forge_1_8":       { "loaders": ["forge"],             "from": "1.8",    "toolchain": "forge",    "minecraft": "1.8.9",  "version": "11.15.1.2318-1.8.9", "mappings": "de.oceanlabs.mcp:mcp_stable:22-1.8.9", "shared": ["legacy-gl", "screen-lwjgl2"] },
+  "forge_1_9":       { "loaders": ["forge"],             "from": "1.9",    "toolchain": "forge",    "minecraft": "1.12.2", "version": "14.23.5.2847", "mappings": "de.oceanlabs.mcp:mcp_stable:39-1.12", "shared": ["legacy-gl", "screen-lwjgl2"] },
+  "forge_1_13":      { "loaders": ["forge"],             "from": "1.13",   "toolchain": "forge",    "minecraft": "1.14.4", "version": "28.2.30", "shared": ["legacy-gl", "screen-legacy"] },
+  "forge_1_16":      { "loaders": ["forge"],             "from": "1.16",   "toolchain": "forge",    "minecraft": "1.16.5", "version": "36.2.42", "shared": ["pose-stack"] },
+  "forge_1_17":      { "loaders": ["forge"],             "from": "1.17",   "toolchain": "forge",    "minecraft": "1.18.2", "version": "40.3.12", "shared": ["pose-stack"] },
+  "forge_1_19":      { "loaders": ["forge"],             "from": "1.19",   "toolchain": "forge",    "minecraft": "1.19.2", "version": "43.5.2",  "shared": ["pose-stack"] },
+  "forge_1_20":      { "loaders": ["forge"],             "from": "1.20",   "toolchain": "forge",    "minecraft": "1.20.1", "version": "47.4.32", "shared": ["gui-graphics", "screen-gui-graphics"] },
+
+  "neoforge_1_20_2": { "loaders": ["neoforge"],          "from": "1.20.2", "toolchain": "neoforge", "version": "20.4.253", "shared": ["gui-graphics", "screen-gui-graphics"] },
+  "mojang_1_20_5":   { "loaders": ["forge", "neoforge"], "from": "1.20.5", "toolchain": "neoforge", "version": "20.6.144", "shared": ["gui-graphics", "mixin-float", "screen-gui-graphics"] },
+  "mojang_1_21":     { "loaders": ["forge", "neoforge"], "from": "1.21",   "toolchain": "neoforge", "version": "21.1.268", "shared": ["gui-graphics", "mixin-delta", "screen-gui-graphics"] },
+  "mojang_1_21_6":   { "loaders": ["forge", "neoforge"], "from": "1.21.6", "toolchain": "neoforge", "version": "21.8.57",  "shared": ["gui-graphics-2d", "mixin-delta", "screen-gui-graphics"] },
+
+  "fabric_1_14":     { "loaders": ["fabric"],            "from": "1.14",   "toolchain": "fabric",   "minecraft": "1.14.4", "shared": ["legacy-gl", "screen-legacy"] },
+  "fabric_1_16":     { "loaders": ["fabric"],            "from": "1.16",   "toolchain": "fabric",   "minecraft": "1.16.5", "shared": ["pose-stack"] },
+  "fabric_1_20":     { "loaders": ["fabric"],            "from": "1.20",   "toolchain": "fabric",   "minecraft": "1.20.1", "shared": ["gui-graphics", "mixin-float", "screen-gui-graphics"] },
+  "fabric_1_21":     { "loaders": ["fabric"],            "from": "1.21",   "toolchain": "fabric",   "minecraft": "1.21.1", "shared": ["gui-graphics", "mixin-delta", "screen-gui-graphics"] },
+  "fabric_1_21_6":   { "loaders": ["fabric"],            "from": "1.21.6", "toolchain": "fabric",   "minecraft": "1.21.8", "shared": ["gui-graphics-2d", "mixin-delta", "screen-gui-graphics"] },
+
+  "all_26_1":        { "loaders": ["fabric", "forge", "neoforge"], "from": "26.1", "toolchain": "unobfuscated", "minecraft": "26.1", "shared": ["gui-extractor", "screen-mouse-args"] },
+  "all_26_2":        { "loaders": ["fabric", "forge", "neoforge"], "from": "26.2", "toolchain": "unobfuscated", "minecraft": "26.2", "shared": ["gui-extractor", "screen-mouse-args"] },
+  "all_26_4":        { "loaders": ["fabric", "forge", "neoforge"], "from": "26.4", "toolchain": "unobfuscated", "minecraft": "26.4", "shared": ["gui-extractor"] }
+}

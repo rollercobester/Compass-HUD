@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "${description}",
+  "authors": ["qoby"],
+  "contact": {},
+  "license": "CC0-1.0",
+  "icon": "assets/compass_hud/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["qoby.compass_hud.entrypoint.FabricEntrypoint"],
+    "modmenu": [{ "adapter": "compass_hud_modmenu", "value": "settings" }]
+  },
+  "languageAdapters": {
+    "compass_hud_modmenu": "qoby.compass_hud.entrypoint.ModMenuAdapter"
+  },
+  "mixins": ["compass_hud.mixins.json"],
+  "depends": {
+    "minecraft": ">=1.14 <27"
+  }
+}

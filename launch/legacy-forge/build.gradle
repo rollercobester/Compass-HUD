@@ -1,0 +1,268 @@
+// Forge 1.8 - 1.20.4, and NeoForge 1.20.2.
+// The Gradle plugins for these versions no longer launch the game reliably, so this
+// does what the Minecraft launcher does: run the official installer, then start the game.
+import groovy.json.JsonSlurper
+import java.util.concurrent.Executors
+import java.util.zip.ZipFile
+
+apply plugin: 'java-base'
+apply from: '../catalog.gradle'
+
+def neoForge = findProperty('loader') == 'neoforge'
+def javaExecutable = javaToolchains.launcherFor {
+	languageVersion = JavaLanguageVersion.of(launchJava)
+}.map { it.executablePath.asFile }
+
+def os = System.getProperty('os.name').toLowerCase()
+def osName = os.contains('win') ? 'windows' : os.contains('mac') ? 'osx' : 'linux'
+def osArch = System.getProperty('os.arch') == 'aarch64' ? 'arm64' : 'x86_64'
+
+/** Downloads to a temporary name first, so an interrupted download is never mistaken for a finished one. */
+def download = { String url, File target, Long size = null ->
+	if (target.isFile() && (size == null || target.length() == size)) {
+		return target
+	}
+	target.parentFile.mkdirs()
+	for (int attempt = 1; ; attempt++) {
+		def partial = File.createTempFile(target.name, '.part', target.parentFile)
+		try {
+			def connection = new URI(url).toURL().openConnection()
+			connection.connectTimeout = 30000
+			connection.readTimeout = 60000
+			connection.inputStream.withCloseable { input -> partial.withOutputStream { it << input } }
+			if (size != null && partial.length() != size) {
+				throw new IOException("Expected $size bytes, got ${partial.length()}")
+			}
+			java.nio.file.Files.move(partial.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+			return target
+		} catch (FileNotFoundException e) {
+			throw e
+		} catch (IOException e) {
+			if (attempt == 4) {
+				throw new IOException("Unable to download $url", e)
+			}
+			sleep(1000 * attempt)
+		} finally {
+			partial.delete()
+		}
+	}
+}
+
+def inParallel = { Collection items, Closure action ->
+	def pool = Executors.newFixedThreadPool(16)
+	try {
+		items.collect { item -> pool.submit({ action(item) } as Runnable) }*.get()
+	} finally {
+		pool.shutdownNow()
+	}
+}
+
+/** Evaluates the "rules" that Mojang puts on libraries and arguments. */
+def allowed = { entry ->
+	if (!entry.rules) {
+		return true
+	}
+	def result = false
+	entry.rules.each { rule ->
+		def matches = !rule.features &&
+				(!rule.os?.name || rule.os.name == osName) &&
+				(!rule.os?.arch || rule.os.arch == osArch) &&
+				(!rule.os?.version || System.getProperty('os.version') =~ rule.os.version)
+		if (matches) {
+			result = rule.action == 'allow'
+		}
+	}
+	return result
+}
+
+/** group:name:version[:classifier][@extension] to its path in a Maven repository. */
+def mavenPath = { String coordinates ->
+	def (id, extension) = coordinates.contains('@') ? coordinates.split('@') as List : [coordinates, 'jar']
+	def parts = id.split(':')
+	def classifier = parts.length > 3 ? "-${parts[3]}" : ''
+	"${parts[0].replace('.', '/')}/${parts[1]}/${parts[2]}/${parts[1]}-${parts[2]}$classifier.$extension"
+}
+
+def fallbackRepositories = [
+	'https://libraries.minecraft.net/',
+	'https://maven.minecraftforge.net/',
+	'https://repo1.maven.org/maven2/'
+]
+
+tasks.register('runClient') {
+	group = 'launch'
+	description = 'Installs the loader the official way and starts the game with the mod.'
+
+	doLast {
+		def json = new JsonSlurper()
+		def home = file("${gradle.gradleUserHomeDir}/caches/compass-hud-launch")
+		def libraries = new File(home, 'libraries')
+		def assets = new File(home, 'assets')
+		def gameDir = file("runs/${neoForge ? 'neoforge-' : ''}$launchMc")
+		def java = javaExecutable.get().path
+
+		// Vanilla
+		def vanillaFile = new File(home, "versions/$launchMc/${launchMc}.json")
+		if (!vanillaFile.isFile()) {
+			def manifest = json.parse(new URI('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json').toURL())
+			download(manifest.versions.find { it.id == launchMc }.url, vanillaFile)
+		}
+		def vanilla = json.parse(vanillaFile)
+		def vanillaJar = download(vanilla.downloads.client.url, new File(home, "versions/$launchMc/${launchMc}.jar"))
+
+		// Loader
+		def loaderVersion = neoForge ? launchNeoForge : "$launchMc-$launchForge"
+		def installer = download(neoForge
+				? "https://maven.neoforged.net/releases/net/neoforged/neoforge/$loaderVersion/neoforge-$loaderVersion-installer.jar"
+				: "https://maven.minecraftforge.net/net/minecraftforge/forge/$loaderVersion/forge-$loaderVersion-installer.jar",
+				new File(home, "installers/${neoForge ? 'neoforge' : 'forge'}-$loaderVersion/installer.jar"))
+		def loader
+		new ZipFile(installer).withCloseable { zip ->
+			def profile = json.parse(zip.getInputStream(zip.getEntry('install_profile.json')))
+			if (profile.versionInfo) {
+				// Up to 1.12: the "installer" only carries Forge's jar.
+				loader = profile.versionInfo
+				def forgeJar = new File(libraries, mavenPath(profile.install.path))
+				forgeJar.parentFile.mkdirs()
+				forgeJar.bytes = zip.getInputStream(zip.getEntry(profile.install.filePath)).bytes
+			} else {
+				loader = json.parse(zip.getInputStream(zip.getEntry((profile.json ?: '/version.json').substring(1))))
+				def installed = new File(installer.parentFile, 'installed')
+				if (!installed.isFile()) {
+					new File(home, 'launcher_profiles.json').text = '{"profiles":{}}'
+					println "Installing ${installer.parentFile.name}"
+					def output = new File(installer.parentFile, 'install.log')
+					def process = new ProcessBuilder(java, '-jar', installer.path,
+							neoForge ? '--install-client' : '--installClient', home.path)
+							.directory(installer.parentFile).redirectErrorStream(true).redirectOutput(output).start()
+					if (process.waitFor() != 0) {
+						throw new GradleException("The installer failed, see $output")
+					}
+					installed.createNewFile()
+				}
+			}
+		}
+
+		// Libraries. The loader's come first and win over vanilla's.
+		def classpath = [:]
+		def downloads = []
+		def nativeJars = []
+		(loader.libraries + vanilla.libraries).findAll { allowed(it) && it.clientreq != false }.each { library ->
+			def nativeClassifier = library.natives?.get(osName)?.replace('${arch}', '64')
+			def natives = nativeClassifier ? library.downloads?.classifiers?.get(nativeClassifier) : null
+			if (natives) {
+				def target = new File(libraries, natives.path)
+				nativeJars << target
+				downloads << [urls: [natives.url], target: target]
+			}
+			def artifact = library.downloads?.artifact
+			if (library.natives && !artifact) {
+				return
+			}
+			def parts = library.name.split('@')[0].split(':')
+			def key = [parts[0], parts[1], parts.length > 3 ? parts[3] : '']
+			if (classpath.containsKey(key)) {
+				return
+			}
+			def path = mavenPath(library.name)
+			def target = new File(libraries, path)
+			classpath[key] = target
+			if (!target.isFile()) {
+				downloads << [urls: artifact?.url ? [artifact.url] : fallbackRepositories.collect { it + path }, target: target]
+			}
+		}
+		inParallel(downloads.unique(false) { it.target }) { job ->
+			for (url in job.urls) {
+				try {
+					download(url, job.target)
+					return
+				} catch (FileNotFoundException ignored) {
+					// Not in this repository.
+				}
+			}
+			throw new GradleException("${job.target.name} is not in ${job.urls}")
+		}
+		def nativesDir = new File(home, "natives/$launchMc")
+		copy {
+			from nativeJars.unique().collect { zipTree(it) }
+			into nativesDir
+			exclude 'META-INF/**'
+			duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+		}
+
+		// Assets
+		def indexFile = download(vanilla.assetIndex.url, new File(assets, "indexes/${vanilla.assetIndex.id}.json"))
+		inParallel(json.parse(indexFile).objects.values().unique(false) { it.hash }) { asset ->
+			def path = "${asset.hash.substring(0, 2)}/${asset.hash}"
+			download("https://resources.download.minecraft.net/$path", new File(assets, "objects/$path"), asset.size as Long)
+		}
+
+		// Game directory
+		def mods = new File(gameDir, 'mods')
+		mods.mkdirs()
+		mods.listFiles().findAll { it.name.startsWith('compass-hud-') }.each { delete it }
+		copy {
+			from launchModJar
+			into mods
+		}
+
+		// Forge's module launcher recognises Minecraft's jar by the loader's version name.
+		def gameJar = vanillaJar
+		if (loader.arguments?.jvm?.any { it.toString().contains('ignoreList') }) {
+			gameJar = new File(home, "versions/${loader.id}/${loader.id}.jar")
+			if (!gameJar.isFile()) {
+				gameJar.parentFile.mkdirs()
+				gameJar.bytes = vanillaJar.bytes
+			}
+		}
+
+		def values = [
+			auth_player_name : 'Dev',
+			auth_uuid        : '0' * 32,
+			auth_access_token: '0',
+			auth_session     : '0',
+			user_type        : 'legacy',
+			user_properties  : '{}',
+			version_name     : loader.id,
+			version_type     : 'release',
+			game_directory   : gameDir.path,
+			assets_root      : assets.path,
+			game_assets      : assets.path,
+			assets_index_name: vanilla.assetIndex.id,
+			natives_directory: nativesDir.path,
+			library_directory: libraries.path,
+			classpath        : (classpath.values() + gameJar)*.path.join(File.pathSeparator),
+			classpath_separator: File.pathSeparator,
+			launcher_name    : 'compass-hud',
+			launcher_version : '1'
+		]
+		def resolve = { List arguments ->
+			arguments.findAll { it instanceof String || allowed(it) }
+					.collectMany { it instanceof String ? [it] : [it.value].flatten() }
+					.collect { argument -> argument.replaceAll(/\$\{(\w+)}/) { all, name -> values[name] ?: '' } }
+		}
+		def jvm, game
+		if (vanilla.arguments) {
+			jvm = resolve(vanilla.arguments.jvm + (loader.arguments?.jvm ?: []))
+			game = resolve(vanilla.arguments.game + (loader.arguments?.game ?: []))
+		} else {
+			jvm = resolve(['-Djava.library.path=${natives_directory}', '-cp', '${classpath}'])
+			game = resolve(loader.minecraftArguments.split(' ') as List)
+		}
+
+		def process = new ProcessBuilder([java, '-Xmx2G'] + jvm + [loader.mainClass] + game)
+				.directory(gameDir).redirectErrorStream(true).start()
+		def stop = { process.destroy() } as Thread
+		Runtime.runtime.addShutdownHook(stop)
+		try {
+			process.inputStream.eachLine { println it }
+			def exit = process.waitFor()
+			if (exit != 0) {
+				throw new GradleException("Minecraft exited with code $exit")
+			}
+		} finally {
+			process.destroy()
+			Runtime.runtime.removeShutdownHook(stop)
+		}
+	}
+}

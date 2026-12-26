@@ -1,0 +1,10 @@
+[
+  {
+    "modid": "${id}",
+    "name": "${name}",
+    "description": "${description}",
+    "version": "${version}",
+    "authorList": ["qoby"],
+    "logoFile": "assets/compass_hud/icon.png"
+  }
+]

@@ -1,0 +1,28 @@
+// Shared by every adapter: Java 8 bytecode, the core classes, and the shared source folders
+// that gradle/targets.json lists for this target.
+def target = rootProject.ext.targets[project.name]
+
+version = project.mod_version
+group = project.maven_group
+
+java {
+	// 26.x classes need a Java 25 compiler. The output is still Java 8.
+	toolchain.languageVersion = JavaLanguageVersion.of(25)
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = 8
+	options.compilerArgs << '-Xlint:-options'
+}
+
+// Compiling for Java 8 would otherwise make Gradle refuse libraries built for newer Java.
+configurations.named('compileClasspath') {
+	attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
+}
+
+sourceSets.main.java.srcDirs((target.shared ?: []).collect { rootProject.file("adapters/shared/${it}") })
+
+dependencies {
+	compileOnly project(':core')
+}

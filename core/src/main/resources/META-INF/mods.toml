@@ -1,0 +1,27 @@
+# Forge 1.13+ and NeoForge 1.20.2 - 1.20.4. NeoForge 1.20.5+ reads neoforge.mods.toml.
+modLoader="javafml"
+loaderVersion="[1,)"
+license="CC0-1.0"
+clientSideOnly=true
+
+[[mods]]
+modId="${id}"
+version="${version}"
+displayName="${name}"
+logoFile="assets/compass_hud/icon.png"
+authors="qoby"
+description="${description}"
+displayTest="IGNORE_ALL_VERSION"
+
+# Only NeoForge reads this. Forge takes the config from the jar manifest.
+[[mixins]]
+config="compass_hud.mixins.json"
+
+# Forge reads mandatory, NeoForge reads type.
+[[dependencies.${id}]]
+modId="minecraft"
+mandatory=true
+type="required"
+versionRange="[1.13,27)"
+ordering="NONE"
+side="CLIENT"

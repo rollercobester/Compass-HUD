@@ -1,0 +1,56 @@
+plugins {
+	id 'java'
+	id 'net.minecraftforge.gradle' version '[7.0.29,8)'
+}
+
+apply from: '../catalog.gradle'
+
+def launcher = javaToolchains.launcherFor {
+	languageVersion = JavaLanguageVersion.of(launchJava)
+}
+
+minecraft {
+	if (launchMc.startsWith('1.')) {
+		mappings channel: 'official', version: launchMc
+	}
+
+	runs {
+		register('client') {
+			workingDir = layout.projectDirectory.dir("runs/${launchMc}")
+			maxHeapSize = '2G'
+		}
+	}
+}
+
+repositories {
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+	mavenCentral()
+}
+
+dependencies {
+	implementation minecraft.dependency("net.minecraftforge:forge:${launchMc}-${launchForge}")
+
+	// Minecraft and Forge ship jopt-simple 5.0.4, but a transitive dependency asks for
+	// 6.0, and Gradle picks the newer one. 6.0 does not provide the jopt.simple module
+	// modlauncher requires, so the client fails with "Module jopt.simple not found".
+	// Forge's MDK pins it the same way.
+	implementation('net.sf.jopt-simple:jopt-simple:5.0.4') { version { strictly '5.0.4' } }
+}
+
+def modsDir = layout.projectDirectory.dir("runs/${launchMc}/mods")
+
+tasks.register('installMod', Sync) {
+	group = 'launch'
+	description = "Copy the Forge jar into the ${launchMc} test instance."
+	into modsDir
+	from(launchModJar)
+}
+
+afterEvaluate {
+	tasks.named('runClient', JavaExec) {
+		dependsOn tasks.named('installMod')
+		javaLauncher = launcher
+	}
+}

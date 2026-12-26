@@ -1,0 +1,14 @@
+// Versions where the game runs on Mojang's names: NeoForge 1.20.2+, Forge 1.20.6+.
+// Targets shared with Forge may only use vanilla classes, not NeoForge's own.
+plugins {
+	id 'java'
+	id 'net.neoforged.moddev' version '2.0.152'
+}
+
+def target = rootProject.ext.targets[project.name]
+
+neoForge {
+	version = target.version
+}
+
+apply from: rootProject.file('gradle/toolchains/common.gradle')

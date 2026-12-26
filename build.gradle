@@ -1,0 +1,56 @@
+import groovy.json.JsonSlurper
+
+plugins {
+	id 'base'
+}
+
+ext.targets = new JsonSlurper().parse(file('gradle/targets.json'))
+
+// Essential Loom reads this while it is being applied, before the project's own script runs.
+targets.findAll { id, target -> target.toolchain == 'forge' }.each { id, target ->
+	project(":${id}").ext['loom.platform'] = 'forge'
+}
+
+def distributionJar = "${archives_base_name}-v${mod_version}+mc[${mc_range}].jar"
+
+// Loom's jars are remapped to the names the game runs on. The others already use them.
+def outputTask = { target -> target.toolchain in ['forge', 'fabric'] ? 'remapJar' : 'jar' }
+
+def mergeAdapters = tasks.register('mergeAdapters', qoby.build.MergeAdapters) {
+	description = 'Moves every adapter into its own package and writes the target index.'
+	output = layout.buildDirectory.dir('merged')
+	targets.each { id, target ->
+		dependsOn ":${id}:${outputTask(target)}"
+		jars.put(id, file("adapters/${id}/build/libs/${id}-${mod_version}.jar"))
+		selectors.put(id, "${target.loaders.join(',')}|${target.from}".toString())
+	}
+}
+
+tasks.register('modJar', Jar) {
+	group = 'build'
+	description = 'The one jar for every supported Minecraft version and loader.'
+	dependsOn ':core:classes'
+	archiveFileName = distributionJar
+	destinationDirectory = layout.buildDirectory.dir('libs')
+	duplicatesStrategy = DuplicatesStrategy.FAIL
+
+	from('core/build/classes/java/main')
+	from('core/build/resources/main')
+	from(mergeAdapters)
+	from('LICENSE') {
+		rename { "${it}_${archives_base_name}" }
+	}
+	manifest {
+		attributes(
+			'MixinConfigs': 'compass_hud.mixins.json',
+			'Implementation-Version': mod_version
+		)
+	}
+}
+
+tasks.named('assemble') {
+	dependsOn 'modJar'
+}
+tasks.named('check') {
+	dependsOn ':core:test'
+}

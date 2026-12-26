@@ -1,0 +1,37 @@
+def catalog = new Properties()
+file('../versions.properties').withInputStream { catalog.load(it) }
+
+def requested = findProperty('mc')?.toString()
+def entry = requested ? catalog.getProperty(requested) : null
+if (entry == null) {
+	throw new GradleException("Pass -Pmc with a version from launch/versions.properties, or use ./launch.sh from the repo root.")
+}
+
+def bits = entry.split(/\|/, -1)
+ext.launchMc = requested
+ext.launchJava = bits[0] as int
+ext.launchForge = bits[1]
+ext.launchNeoForge = bits[2]
+
+// Extra mods for Fabric and Quilt, straight from Modrinth. A player's jars, so not remapped.
+ext.launchFabricMods = []
+if (bits[3] != '-') {
+	launchFabricMods << "maven.modrinth:modmenu:${bits[3]}"
+}
+def fabricApi = catalog.getProperty("fabric_api_$launchMc")
+if (fabricApi) {
+	launchFabricMods << "maven.modrinth:fabric-api:$fabricApi"
+}
+ext.launchLoader = catalog.getProperty('loader')
+ext.launchQuiltLoader = catalog.getProperty('quilt_loader')
+
+def jar = findProperty('modJar')?.toString()
+if (!jar || !file(jar).isFile()) {
+	throw new GradleException("Pass -PmodJar pointing at the built jar, or use ./launch.sh from the repo root.")
+}
+ext.launchModJar = file(jar)
+
+// Loom's launch task counts as up to date after one clean exit, which would skip every launch after it.
+tasks.matching { it.name in ['runGame', 'runClient'] }.configureEach {
+	outputs.upToDateWhen { false }
+}

@@ -1,0 +1,27 @@
+import groovy.json.JsonSlurper
+
+pluginManagement {
+	repositories {
+		maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+		maven { name = 'Essential'; url = 'https://repo.essential.gg/repository/maven-public' }
+		maven { name = 'Architectury'; url = 'https://maven.architectury.dev/' }
+		maven { name = 'Forge'; url = 'https://maven.minecraftforge.net/' }
+		gradlePluginPortal()
+		mavenCentral()
+	}
+}
+
+plugins {
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'compass-hud'
+
+include 'core'
+
+// One project per entry in gradle/targets.json. The toolchain picks its build script.
+new JsonSlurper().parse(file('gradle/targets.json')).each { id, target ->
+	include id
+	project(":${id}").projectDir = file("adapters/${id}")
+	project(":${id}").buildFileName = "../../gradle/toolchains/${target.toolchain}.gradle"
+}
