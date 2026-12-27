@@ -9,9 +9,10 @@ import qoby.compass_hud.hud.Marker;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
- * The player's waypoints. Nothing is sent to the server or saved, and leaving the world clears them.
+ * The player's waypoints. Each world and server has its own, and nothing is sent to the server.
  * The icons in the world stay faint until looked at, so they do not get in the way.
  */
 public final class Waypoints {
@@ -38,21 +39,59 @@ public final class Waypoints {
 
 	private final List<Waypoint> waypoints = new ArrayList<>();
 	private WeakReference<Object> session = new WeakReference<>(null);
+	/** Null if there is no telling which server this is. */
+	private WaypointFile file;
+	private boolean edited;
 
-	/** Clears everything if this is not the world or server the waypoints were placed in. */
-	public void enter(Object session) {
+	/**
+	 * Switches to the waypoints of the world or server the player is in.
+	 *
+	 * @param session another object each time the player joins one
+	 * @param file only asked for then
+	 */
+	public void enter(Object session, Supplier<WaypointFile> file) {
 		if (this.session.get() != session) {
+			saveEdits();
 			this.session = new WeakReference<>(session);
+			this.file = file.get();
 			waypoints.clear();
+			if (this.file != null) {
+				waypoints.addAll(this.file.load());
+			}
 		}
 	}
 
-	public void place(Target target, Object dimension) {
+	public void place(Target target, String dimension) {
 		waypoints.add(new Waypoint(target, dimension, Colors.unused(waypoints)));
+		save();
 	}
 
 	public void remove(Waypoint waypoint) {
 		waypoints.remove(waypoint);
+		save();
+	}
+
+	List<Waypoint> all() {
+		return waypoints;
+	}
+
+	/** Called for every letter and every step of a slider, so these wait for saveEdits(). */
+	public void edited() {
+		edited = true;
+	}
+
+	/** Called once the menu is closed. */
+	public void saveEdits() {
+		if (edited) {
+			save();
+		}
+	}
+
+	private void save() {
+		edited = false;
+		if (file != null) {
+			file.save(waypoints);
+		}
 	}
 
 	/**
@@ -60,7 +99,7 @@ public final class Waypoints {
 	 *
 	 * @param target what the player is looking at
 	 */
-	public Waypoint aimedAt(HudCanvas canvas, View view, Target target, Object dimension, CompassConfig config) {
+	public Waypoint aimedAt(HudCanvas canvas, View view, Target target, String dimension, CompassConfig config) {
 		int unit = Compass.unit(canvas, config);
 		Waypoint aimed = null;
 		double closest = Double.MAX_VALUE;
@@ -77,7 +116,7 @@ public final class Waypoints {
 	}
 
 	/** What the compass should show. */
-	public List<Marker> markers(View view, Object dimension) {
+	public List<Marker> markers(View view, String dimension) {
 		List<Marker> markers = new ArrayList<>();
 		for (Waypoint waypoint : in(dimension)) {
 			markers.add(new Marker(view.bearing(waypoint.place.x, waypoint.place.z), waypoint.rgb));
@@ -86,7 +125,7 @@ public final class Waypoints {
 	}
 
 	/** Draws the icons over the world. */
-	public void render(HudCanvas canvas, View view, Object dimension, CompassConfig config) {
+	public void render(HudCanvas canvas, View view, String dimension, CompassConfig config) {
 		int unit = Compass.unit(canvas, config);
 		for (Waypoint waypoint : in(dimension)) {
 			View.Projected at = project(canvas, view, waypoint);
@@ -103,7 +142,7 @@ public final class Waypoints {
 		}
 	}
 
-	private List<Waypoint> in(Object dimension) {
+	private List<Waypoint> in(String dimension) {
 		List<Waypoint> here = new ArrayList<>();
 		for (Waypoint waypoint : waypoints) {
 			if (waypoint.dimension.equals(dimension)) {

@@ -11,6 +11,7 @@ import qoby.compass_hud.platform.Target;
 import qoby.compass_hud.settings.SettingsMenu;
 import qoby.compass_hud.waypoint.View;
 import qoby.compass_hud.waypoint.Waypoint;
+import qoby.compass_hud.waypoint.WaypointFile;
 import qoby.compass_hud.waypoint.WaypointMenu;
 import qoby.compass_hud.waypoint.Waypoints;
 
@@ -102,31 +103,45 @@ public final class CompassHud {
 	}
 
 	private static void waypoints(HudCanvas canvas, CompassConfig config, float partialTick) {
-		WAYPOINTS.enter(adapter.session());
+		WAYPOINTS.enter(adapter.session(), CompassHud::waypointFile);
 		adapter.captureView();
 		if (view == null) {
 			return;
 		}
-		Object dimension = adapter.dimension();
+		String dimension = adapter.dimension();
 		boolean down = !config.waypointKey.equals(ControlsKey.NOT_SET)
 				&& PRESSES.take(config.waypointKey) | adapter.isDown(config.waypointKey);
-		if (down && !waypointKeyDown && !adapter.isScreenOpen()) {
-			waypointKeyPressed(canvas, config, adapter.lookingAt(partialTick), dimension);
+		if (!adapter.isScreenOpen()) {
+			WAYPOINTS.saveEdits();
+			if (down && !waypointKeyDown) {
+				waypointKeyPressed(canvas, config, adapter.lookingAt(partialTick), dimension);
+			}
 		}
 		waypointKeyDown = down;
 		WAYPOINTS.render(canvas, view, dimension, config);
 		markers = WAYPOINTS.markers(view, dimension);
 	}
 
+	/** Null on a server that has no address, like a recording being played back. */
+	private static WaypointFile waypointFile() {
+		File world = adapter.worldFolder();
+		if (world != null) {
+			return WaypointFile.ofWorld(world);
+		}
+		String address = adapter.serverAddress();
+		return address == null ? null
+				: WaypointFile.ofServer(adapter.gameDirectory(), address, adapter.serverName());
+	}
+
 	/** Places a waypoint, or opens the menu of the one the player is aiming at. */
 	private static void waypointKeyPressed(HudCanvas canvas, CompassConfig config,
-			qoby.compass_hud.waypoint.Target target, Object dimension) {
+			qoby.compass_hud.waypoint.Target target, String dimension) {
 		Waypoint aimed = WAYPOINTS.aimedAt(canvas, view, target, dimension, config);
 		if (aimed == null) {
 			WAYPOINTS.place(target, dimension);
 			adapter.playWaypointSound(true);
 		} else {
-			adapter.openMenu(new WaypointMenu(aimed, () -> delete(aimed)));
+			adapter.openMenu(new WaypointMenu(aimed, WAYPOINTS::edited, () -> delete(aimed)));
 		}
 	}
 

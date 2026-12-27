@@ -3,9 +3,11 @@ package qoby.compass_hud.adapter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
 import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.Entity;
 import net.minecraft.init.SoundEvents;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
@@ -21,6 +23,7 @@ import qoby.compass_hud.CompassHud;
 import qoby.compass_hud.GameAdapter;
 import qoby.compass_hud.Internals;
 import qoby.compass_hud.settings.Menu;
+import qoby.compass_hud.waypoint.Dimension;
 import qoby.compass_hud.waypoint.Target;
 import qoby.compass_hud.waypoint.View;
 
@@ -145,8 +148,25 @@ public final class Adapter implements GameAdapter {
 	}
 
 	@Override
-	public Object dimension() {
-		return Minecraft.getMinecraft().world.provider.getDimension();
+	public File worldFolder() {
+		MinecraftServer server = Minecraft.getMinecraft().getIntegratedServer();
+		return server == null ? null : new File(gameDirectory(), "saves/" + server.getFolderName());
+	}
+
+	@Override
+	public String serverAddress() {
+		ServerData server = Minecraft.getMinecraft().getCurrentServerData();
+		return server == null ? null : server.serverIP;
+	}
+
+	@Override
+	public String serverName() {
+		return Minecraft.getMinecraft().getCurrentServerData().serverName;
+	}
+
+	@Override
+	public String dimension() {
+		return Dimension.numbered(Minecraft.getMinecraft().world.provider.getDimension());
 	}
 
 	@Override

@@ -35,10 +35,12 @@ public final class WaypointMenu extends Menu {
 	}
 
 	private final Waypoint waypoint;
+	private final Runnable edited;
 	private final Runnable delete;
 
-	public WaypointMenu(Waypoint waypoint, Runnable delete) {
+	public WaypointMenu(Waypoint waypoint, Runnable edited, Runnable delete) {
 		this.waypoint = waypoint;
+		this.edited = edited;
 		this.delete = delete;
 	}
 
@@ -50,11 +52,13 @@ public final class WaypointMenu extends Menu {
 		} else if (character == BACKSPACE) {
 			if (!name.isEmpty()) {
 				waypoint.name = name.substring(0, name.offsetByCodePoints(name.length(), -1));
+				edited.run();
 			}
 		} else if (character >= ' ' && character != 127 && character != '\u00a7'
 				&& name.codePointCount(0, name.length()) < MAX_NAME_LENGTH) {
 			// The paragraph sign is left out because Minecraft takes it for the start of a color code.
 			waypoint.name = name + new String(Character.toChars(character));
+			edited.run();
 		}
 	}
 
@@ -106,6 +110,7 @@ public final class WaypointMenu extends Menu {
 		if (drags(channel, x, y, width, height)) {
 			int value = (int) Math.round(255 * Math.max(0, Math.min(1, mouseAlong(x, width))));
 			waypoint.rgb = waypoint.rgb & ~(0xFF << channel.shift) | value << channel.shift;
+			edited.run();
 		}
 		int value = waypoint.rgb >> channel.shift & 0xFF;
 		slider(channel, channel.label + ": " + value, value / 255.0, channel.fill, x, y, width, height);

@@ -32,8 +32,17 @@ public interface GameAdapter extends KeyInput, ControlsKey {
 	/** An object that is replaced whenever the player joins a world or server. */
 	Object session();
 
-	/** Equal for the same dimension, even after leaving and coming back. */
-	Object dimension();
+	/** The save folder of the singleplayer world the player is in. Null on a server. */
+	File worldFolder();
+
+	/** As in the server list. Null if there is none. */
+	String serverAddress();
+
+	/** As in the server list. Only asked for if there is an address. */
+	String serverName();
+
+	/** Named by the methods in Dimension. */
+	String dimension();
 
 	/** Called before each time the HUD is drawn, for versions that do not call CompassHud.worldDrawn earlier. */
 	default void captureView() {

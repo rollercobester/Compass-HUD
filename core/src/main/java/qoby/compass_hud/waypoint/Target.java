@@ -1,9 +1,13 @@
 package qoby.compass_hud.waypoint;
 
+import java.util.Arrays;
+import java.util.List;
+
 /** Where the player's line of sight ends. */
 public final class Target {
 	/** Steps out of each side of a block, in the order of Minecraft's direction enum. */
 	private static final int[][] OUT = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+	static final List<String> SIDES = Arrays.asList("down", "up", "north", "south", "west", "east");
 	private static final int NO_SIDE = -1;
 
 	final int blockX;
@@ -35,6 +39,11 @@ public final class Target {
 
 	public static Target air(double x, double y, double z) {
 		return new Target(x, y, z, NO_SIDE);
+	}
+
+	/** Null in the air. */
+	String sideName() {
+		return side == NO_SIDE ? null : SIDES.get(side);
 	}
 
 	boolean isSameSide(Target other) {

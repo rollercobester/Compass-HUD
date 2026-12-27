@@ -27,7 +27,10 @@ Press it again while aiming at a waypoint to name it, change its color or delete
 
 Each waypoint starts with its own color. In the world it is a small diamond that shows through walls, with its name below it. It is faint until you look toward it, dimmer when far away, and fades out as you reach it.
 
-Waypoints belong to the dimension they were placed in. They are not saved: leaving the world or server clears them.
+Waypoints belong to the dimension they were placed in, and are saved for each world and server:
+
+- A singleplayer world keeps them in its own save folder, in `compass-hud-waypoints.json`, so they are copied and deleted with it.
+- Servers have a file each under `compass-hud/servers` in the game directory, named after their address. Games opened to LAN are told apart by the host and world name, because their address changes.
 
 The key can be changed on the settings screen or in Minecraft's Controls, under Miscellaneous. Both always show the same key. By default it shares the middle mouse button with Pick Block, and both keep working, although Controls marks them as a conflict.
 

@@ -69,7 +69,7 @@ class WaypointsTest {
 	@BeforeEach
 	void join() {
 		waypoints = new Waypoints();
-		waypoints.enter(session);
+		waypoints.enter(session, () -> null);
 	}
 
 	private static View look(double yaw, double pitch) {
@@ -232,9 +232,9 @@ class WaypointsTest {
 	void waypointsStayInTheirDimensionAndSession() {
 		press(look(-90, 0), 30, 65.5, 0.5);
 		assertTrue(draw(look(-90, 0), "nether").isEmpty());
-		waypoints.enter(session);
+		waypoints.enter(session, () -> null);
 		assertEquals(1, draw(look(-90, 0), "overworld").size());
-		waypoints.enter(new Object());
+		waypoints.enter(new Object(), () -> null);
 		assertTrue(draw(look(-90, 0), "overworld").isEmpty());
 	}
 

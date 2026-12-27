@@ -5,11 +5,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +22,7 @@ import qoby.compass_hud.GameAdapter;
 import qoby.compass_hud.Internals;
 import qoby.compass_hud.mixin.BobInvoker;
 import qoby.compass_hud.settings.Menu;
+import qoby.compass_hud.waypoint.Dimension;
 import qoby.compass_hud.waypoint.Target;
 import qoby.compass_hud.waypoint.View;
 
@@ -99,8 +103,29 @@ public abstract class Game implements GameAdapter {
 	}
 
 	@Override
-	public Object dimension() {
-		return Minecraft.getInstance().level.dimension();
+	public File worldFolder() {
+		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+		return server == null ? null : server.getWorldPath(LevelResource.ROOT).toFile();
+	}
+
+	@Override
+	public String serverAddress() {
+		ServerData server = Minecraft.getInstance().getCurrentServer();
+		if (server == null) {
+			return null;
+		}
+		// A realm can have another address each time.
+		return server.isRealm() ? "realm " + server.name : server.ip;
+	}
+
+	@Override
+	public String serverName() {
+		return Minecraft.getInstance().getCurrentServer().name;
+	}
+
+	@Override
+	public String dimension() {
+		return Dimension.of(Minecraft.getInstance().level.dimension());
 	}
 
 	/**

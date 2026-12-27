@@ -60,7 +60,7 @@ class WaypointMenuTest {
 
 	@BeforeEach
 	void open() {
-		menu = new WaypointMenu(waypoint, () -> deleted++);
+		menu = new WaypointMenu(waypoint, () -> { }, () -> deleted++);
 		frame(0, 0, false);
 	}
 

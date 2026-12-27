@@ -2,7 +2,9 @@ package qoby.compass_hud.adapter;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
@@ -12,6 +14,7 @@ import qoby.compass_hud.CompassHud;
 import qoby.compass_hud.waypoint.Target;
 import qoby.compass_hud.waypoint.View;
 
+import java.io.File;
 import java.lang.reflect.Method;
 
 /** 1.13.2 - 1.15.2. The camera and line of sight changed in 1.14, so 1.13.2's are looked up by their runtime names. */
@@ -60,8 +63,12 @@ final class Era {
 		}
 	}
 
-	static Object dimension() {
-		return Minecraft.getInstance().getCameraEntity().level.getDimension().getType();
+	static String dimension() {
+		return DimensionType.getName(Minecraft.getInstance().getCameraEntity().level.getDimension().getType()).toString();
+	}
+
+	static File worldFolder(MinecraftServer server) {
+		return new File(Minecraft.getInstance().gameDirectory, "saves/" + server.getLevelIdName());
 	}
 
 	/** Before 1.15 the camera is in OpenGL with the projection, relative to its entity until 1.14. */

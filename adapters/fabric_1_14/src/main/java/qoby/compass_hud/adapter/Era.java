@@ -3,11 +3,14 @@ package qoby.compass_hud.adapter;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.opengl.GL11;
 import qoby.compass_hud.CompassHud;
 import qoby.compass_hud.waypoint.View;
 
+import java.io.File;
 import java.util.Arrays;
 
 /** 1.14 - 1.15.2. */
@@ -19,8 +22,12 @@ public final class Era {
 	private Era() {
 	}
 
-	static Object dimension() {
-		return Minecraft.getInstance().level.getDimension().getType();
+	static String dimension() {
+		return DimensionType.getName(Minecraft.getInstance().level.getDimension().getType()).toString();
+	}
+
+	static File worldFolder(MinecraftServer server) {
+		return new File(Minecraft.getInstance().gameDirectory, "saves/" + server.getLevelIdName());
 	}
 
 	public static void capture() {

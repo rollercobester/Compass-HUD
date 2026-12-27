@@ -4,7 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -67,7 +69,24 @@ abstract class Game implements GameAdapter {
 	}
 
 	@Override
-	public Object dimension() {
+	public File worldFolder() {
+		MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+		return server == null ? null : Era.worldFolder(server);
+	}
+
+	@Override
+	public String serverAddress() {
+		ServerData server = Minecraft.getInstance().getCurrentServer();
+		return server == null ? null : server.ip;
+	}
+
+	@Override
+	public String serverName() {
+		return Minecraft.getInstance().getCurrentServer().name;
+	}
+
+	@Override
+	public String dimension() {
 		return Era.dimension();
 	}
 
