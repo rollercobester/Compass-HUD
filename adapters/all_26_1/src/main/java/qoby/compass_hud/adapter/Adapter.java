@@ -2,23 +2,34 @@ package qoby.compass_hud.adapter;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import qoby.compass_hud.GameAdapter;
-
-import java.io.File;
+import net.minecraft.client.renderer.state.GameRenderState;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundEvent;
 
 /** Drawing is hooked up by GuiMixin. */
-public final class Adapter implements GameAdapter {
-	@Override
-	public File gameDirectory() {
-		return Minecraft.getInstance().gameDirectory;
-	}
-
-	@Override
-	public Object settingsScreen(Object parent) {
-		return new SettingsScreen((Screen) parent);
-	}
-
+public final class Adapter extends Game {
 	static void open(Screen screen) {
 		Minecraft.getInstance().setScreen(screen);
+	}
+
+	@Override
+	public boolean isScreenOpen() {
+		return Minecraft.getInstance().screen != null;
+	}
+
+	@Override
+	public boolean isLoading() {
+		return Minecraft.getInstance().getOverlay() != null;
+	}
+
+	@Override
+	GameRenderState state() {
+		return Minecraft.getInstance().gameRenderer.getGameRenderState();
+	}
+
+	@Override
+	SoundInstance sound(SoundEvent sound, float pitch) {
+		return SimpleSoundInstance.forUI(sound, pitch);
 	}
 }

@@ -23,6 +23,16 @@ configurations.named('compileClasspath') {
 
 sourceSets.main.java.srcDirs((target.shared ?: []).collect { rootProject.file("adapters/shared/${it}") })
 
+// Newer Minecraft classes are records, and the compiler has to look at them to pick an overload.
+// Java 8 has no Record, so it gets a stand-in that never reaches the jar.
+sourceSets {
+	stubs {
+		// Some targets also have stand-ins of their own.
+		java.srcDirs = [rootProject.file('adapters/stubs'), 'src/stubs/java']
+	}
+}
+
 dependencies {
 	compileOnly project(':core')
+	compileOnly sourceSets.stubs.output
 }

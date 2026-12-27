@@ -1,0 +1,91 @@
+// Forge 1.7.10, which Loom does not support. Like there, this compiles with readable names and
+// remaps to the ones Forge runs on. Only what the adapter needs is set up: nothing can be launched from here.
+import qoby.build.RemapOldForge
+
+plugins {
+	id 'java'
+}
+
+def target = rootProject.ext.targets[project.name]
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			ivy {
+				name = 'Mojang'
+				url = 'https://piston-data.mojang.com/v1/objects/'
+				patternLayout { artifact '[revision]/client.[ext]' }
+				metadataSources { artifact() }
+			}
+		}
+		filter { includeGroup 'com.mojang.client' }
+	}
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Forge'
+				url = 'https://maven.minecraftforge.net/'
+				metadataSources { artifact() }
+			}
+		}
+		filter {
+			includeGroup 'net.minecraftforge'
+			includeGroup 'de.oceanlabs.mcp'
+		}
+	}
+	maven {
+		name = 'Minecraft libraries'
+		url = 'https://libraries.minecraft.net/'
+		metadataSources { artifact() }
+	}
+	mavenCentral()
+}
+
+configurations {
+	shipped
+	forgeNames
+	readableNames
+}
+
+dependencies {
+	// Mojang keeps the client under its SHA-1.
+	shipped "com.mojang.client:minecraft:${target.client}@jar"
+	shipped "net.minecraftforge:forge:${target.minecraft}-${target.version}:universal@jar"
+	forgeNames "de.oceanlabs.mcp:mcp:${target.minecraft}:srg@zip"
+	readableNames "${target.mappings}@zip"
+}
+
+def readableGame = tasks.register('readableGame', RemapOldForge) {
+	description = 'The game and Forge with readable names.'
+	jars.from(configurations.shipped)
+	srg = layout.file(provider { configurations.forgeNames.singleFile })
+	names = layout.file(provider { configurations.readableNames.singleFile })
+	toForge = false
+	output = layout.buildDirectory.file("game/minecraft-${target.minecraft}.jar")
+}
+
+dependencies {
+	compileOnly files(readableGame)
+	compileOnly 'org.lwjgl.lwjgl:lwjgl:2.9.1@jar'
+	compileOnly 'com.mojang:authlib:1.5.21@jar'
+	compileOnly 'com.google.guava:guava:15.0@jar'
+}
+
+apply from: rootProject.file('gradle/toolchains/common.gradle')
+
+tasks.named('jar') {
+	destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+tasks.register('remapJar', RemapOldForge) {
+	description = 'The adapter with the names Forge runs on.'
+	jars.from(tasks.named('jar'))
+	game.from(readableGame)
+	srg = layout.file(provider { configurations.forgeNames.singleFile })
+	names = layout.file(provider { configurations.readableNames.singleFile })
+	toForge = true
+	output = layout.buildDirectory.file("libs/${project.name}-${project.version}.jar")
+}
+tasks.named('assemble') {
+	dependsOn 'remapJar'
+}

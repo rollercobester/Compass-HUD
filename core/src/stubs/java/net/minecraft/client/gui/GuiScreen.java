@@ -1,5 +1,5 @@
 package net.minecraft.client.gui;
 
-/** 1.8 - 1.12.2's screen class. */
+/** 1.7.10 - 1.12.2's screen class. */
 public class GuiScreen {
 }

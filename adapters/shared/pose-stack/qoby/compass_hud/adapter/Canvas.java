@@ -8,19 +8,19 @@ import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.world.entity.Entity;
 import qoby.compass_hud.CompassHud;
 import qoby.compass_hud.hud.HudCanvas;
-import qoby.compass_hud.settings.SettingsMenu;
+import qoby.compass_hud.settings.Menu;
 
 /** 1.16 - 1.19.4: drawing takes a PoseStack. */
 public final class Canvas implements HudCanvas {
 	private final PoseStack graphics;
 	private final Font font;
-	private final int width;
+	private final Window window;
 	private final double guiScale;
 
-	private Canvas(PoseStack graphics, Font font, int width, double guiScale) {
+	private Canvas(PoseStack graphics, Font font, Window window, double guiScale) {
 		this.graphics = graphics;
 		this.font = font;
-		this.width = width;
+		this.window = window;
 		this.guiScale = guiScale;
 	}
 
@@ -36,26 +36,31 @@ public final class Canvas implements HudCanvas {
 		float toScreenPixels = (float) (1 / guiScale);
 		graphics.pushPose();
 		graphics.scale(toScreenPixels, toScreenPixels, 1);
-		CompassHud.render(new Canvas(graphics, minecraft.font, window.getWidth(), guiScale), camera.getViewYRot(partialTick));
+		CompassHud.render(new Canvas(graphics, minecraft.font, window, guiScale), camera.getViewYRot(partialTick), partialTick);
 		graphics.popPose();
 	}
 
-	/** Draws the settings menu and tells it where the mouse is, given in GUI pixels. */
-	static void drawSettings(PoseStack graphics, SettingsMenu menu, int mouseX, int mouseY, boolean mouseDown) {
+	/** Draws a menu and tells it where the mouse is, given in GUI pixels. */
+	static void drawMenu(PoseStack graphics, Menu menu, int mouseX, int mouseY, boolean mouseDown) {
 		Minecraft minecraft = Minecraft.getInstance();
 		Window window = minecraft.getWindow();
 		double guiScale = window.getGuiScale();
 		float toScreenPixels = (float) (1 / guiScale);
 		graphics.pushPose();
 		graphics.scale(toScreenPixels, toScreenPixels, 1);
-		menu.render(new Canvas(graphics, minecraft.font, window.getWidth(), guiScale), window.getHeight(),
+		menu.render(new Canvas(graphics, minecraft.font, window, guiScale),
 				(int) (mouseX * guiScale), (int) (mouseY * guiScale), mouseDown);
 		graphics.popPose();
 	}
 
 	@Override
 	public int width() {
-		return width;
+		return window.getWidth();
+	}
+
+	@Override
+	public int height() {
+		return window.getHeight();
 	}
 
 	@Override

@@ -4,10 +4,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import qoby.compass_hud.ConfigFile;
+import qoby.compass_hud.KeyInput;
 import qoby.compass_hud.hud.CompassConfig;
 import qoby.compass_hud.hud.HudCanvas;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -26,6 +31,11 @@ class SettingsMenuTest {
 		@Override
 		public int width() {
 			return width;
+		}
+
+		@Override
+		public int height() {
+			return height;
 		}
 
 		@Override
@@ -63,18 +73,30 @@ class SettingsMenuTest {
 	private ConfigFile file;
 	private SettingsMenu menu;
 	private final Screen screen = new Screen();
+	private String held;
+	private final KeyInput input = new KeyInput() {
+		@Override
+		public boolean isDown(String key) {
+			return key.equals(held);
+		}
+
+		@Override
+		public String anyDown() {
+			return held;
+		}
+	};
 
 	@BeforeEach
 	void open() {
 		json = new File(directory, "compass-hud.json");
 		file = new ConfigFile(json);
-		menu = new SettingsMenu(file, 0);
+		menu = new SettingsMenu(file, input, 0, Collections.emptyList());
 		frame(0, 0, false);
 	}
 
 	private void frame(int x, int y, boolean down) {
 		screen.labels.clear();
-		menu.render(screen, screen.height, x, y, down);
+		menu.render(screen, x, y, down);
 	}
 
 	private void click(String label) {
@@ -123,7 +145,7 @@ class SettingsMenuTest {
 
 	@Test
 	void theClickThatOpenedTheScreenDoesNothing() {
-		menu = new SettingsMenu(file, 0);
+		menu = new SettingsMenu(file, input, 0, Collections.emptyList());
 		int[] at = screen.find("Compass:");
 		frame(at[0], at[1], true);
 		frame(at[0], at[1], true);
@@ -168,5 +190,46 @@ class SettingsMenuTest {
 				assertTrue(at[2] - at[0] <= columnWidth, where + " is wider than its row");
 			});
 		}
+	}
+
+	/** Clicks the row the way a real mouse does, where the button shows up as a held key too. */
+	private void chooseKey(String key) {
+		int[] at = screen.find("Waypoint key: ");
+		held = "key.mouse.left";
+		frame(at[0], at[1], true);
+		frame(at[0], at[1], true);
+		held = null;
+		frame(at[0], at[1], false);
+		screen.find("Waypoint key: press a key");
+		held = key;
+		frame(at[0], at[1], key.equals("key.mouse.left"));
+		held = null;
+		frame(at[0], at[1], false);
+	}
+
+	@Test
+	void waypointKeyCanBeChanged() {
+		screen.find("Waypoint key: Middle mouse");
+		chooseKey("key.keyboard.left.alt");
+		assertEquals("key.keyboard.left.alt", saved().waypointKey);
+		screen.find("Waypoint key: Left alt");
+		chooseKey("key.mouse.4");
+		screen.find("Waypoint key: Mouse 4");
+	}
+
+	@Test
+	void leftClickKeepsTheWaypointKey() {
+		chooseKey("key.mouse.left");
+		screen.find("Waypoint key: Middle mouse");
+		assertEquals("key.mouse.middle", saved().waypointKey);
+	}
+
+	@Test
+	void configFilesFromBeforeWaypointsGetTheDefaultKey() throws IOException {
+		Files.write(json.toPath(), "{\"size\": 1.5, \"waypointKey\": null}".getBytes(StandardCharsets.UTF_8));
+		assertEquals("key.mouse.middle", saved().waypointKey);
+		Files.write(json.toPath(), "{\"size\": 1.5}".getBytes(StandardCharsets.UTF_8));
+		assertEquals("key.mouse.middle", saved().waypointKey);
+		assertEquals(1.5, saved().size);
 	}
 }

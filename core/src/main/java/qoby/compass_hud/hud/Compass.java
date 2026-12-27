@@ -1,5 +1,7 @@
 package qoby.compass_hud.hud;
 
+import java.util.List;
+
 /** Draws the rolling strip. Knows nothing about Minecraft; see HudCanvas. */
 public final class Compass {
 	private static final String[] CARDINALS = {"N", "E", "S", "W"};
@@ -17,18 +19,22 @@ public final class Compass {
 	private static final double TICK_WIDTH = 1;
 	private static final double CENTER_TICK_HEIGHT = 3;
 	private static final double CENTER_TICK_WIDTH = 2;
-	private static final double TRIANGLE_WIDTH = 7;
-	private static final double TRIANGLE_HEIGHT = 4;
 	private static final double TEXT_GAP = 2;
 	/** Text sizes. Rounded to whole screen pixels to stay sharp. */
 	private static final double NUMBER_SCALE = 0.75;
 	private static final double CARDINAL_SCALE = 1;
 
 	/** Minecraft draws text this transparent as fully opaque. */
-	private static final int MIN_ALPHA = 8;
+	static final int MIN_ALPHA = 8;
+	/** In font pixels, with the shadow. */
+	private static final int TEXT_HEIGHT = 8;
 	/** Three digits of six pixels each, plus a gap to the next number. */
 	private static final int NUMBER_WIDTH = 21;
 	private static final double CENTER_TICK_GAP = 1;
+
+	/** Where Minecraft's first boss bar starts, and the room to leave above it. In GUI pixels. */
+	private static final int BOSS_BARS_TOP = 2;
+	private static final int BOSS_BARS_GAP = 3;
 
 	private final HudCanvas canvas;
 	private final CompassConfig config;
@@ -46,37 +52,67 @@ public final class Compass {
 		this.canvas = canvas;
 		this.config = config;
 		this.heading = heading;
-		// Less a hair, so rounding noise does not add a whole pixel.
-		unit = Math.max(1, (int) Math.ceil(canvas.guiScale() / 2 * config.size - 1e-6));
+		unit = unit(canvas, config);
 		center = canvas.width() / 2.0;
 		halfWidth = canvas.width() * config.width / 2;
 		pixelsPerDegree = halfWidth * 2 / VISIBLE_DEGREES;
-		double tallest = Math.max(TRIANGLE_HEIGHT, Math.max(SMALL_TICK_HEIGHT, LARGE_TICK_HEIGHT));
+		double tallest = Math.max(SMALL_TICK_HEIGHT, LARGE_TICK_HEIGHT);
 		centerTickTop = scaled(config.distanceFromTop);
-		double top = config.distanceFromTop + CENTER_TICK_HEIGHT + CENTER_TICK_GAP;
-		middle = scaled(top + tallest / 2);
-		textTop = (int) Math.round(scaled(top + tallest + TEXT_GAP));
+		double top = centerTickTop + scaled(CENTER_TICK_HEIGHT + CENTER_TICK_GAP);
+		middle = top + scaled(tallest / 2);
+		textTop = (int) Math.round(top + scaled(tallest + TEXT_GAP));
+	}
+
+	/** Screen pixels per unit, which all sizes are in. */
+	public static int unit(HudCanvas canvas, CompassConfig config) {
+		// Less a hair, so rounding noise does not add a whole pixel.
+		return Math.max(1, (int) Math.ceil(canvas.guiScale() / 2 * config.size - 1e-6));
 	}
 
 	/**
 	 * @param heading degrees clockwise from north, any range
 	 */
-	public static void render(HudCanvas canvas, double heading, CompassConfig config) {
+	public static void render(HudCanvas canvas, double heading, CompassConfig config, List<Marker> markers) {
 		if (config.enabled) {
-			new Compass(canvas, ((heading % 360) + 360) % 360, config).render();
+			new Compass(canvas, ((heading % 360) + 360) % 360, config).render(markers);
 		}
 	}
 
-	private void render() {
+	/** How many GUI pixels boss bars have to move down to end up below the compass. */
+	public static int bossBarShift(HudCanvas canvas, CompassConfig config) {
+		Compass compass = new Compass(canvas, 0, config);
+		// A compass this far down is out of their way: the game never starts one below a third of the screen.
+		if (!config.enabled || compass.centerTickTop > canvas.height() / 3.0) {
+			return 0;
+		}
+		double bottom = compass.textTop + TEXT_HEIGHT * compass.textScale(CARDINAL_SCALE);
+		return Math.max(0, (int) Math.ceil(bottom / canvas.guiScale()) + BOSS_BARS_GAP - BOSS_BARS_TOP);
+	}
+
+	private void render(List<Marker> markers) {
 		centerTick();
 		ticks(SMALL_TICK_DEGREES, SMALL_TICK_HEIGHT, false);
 		ticks(LARGE_TICK_DEGREES, LARGE_TICK_HEIGHT, true);
 		for (int angle = firstAngle(90); angle <= lastAngle(); angle += 90) {
 			int color = colorAt(angle);
 			if (color != 0) {
-				triangle(screenX(angle), color);
-				label(CARDINALS[Math.floorMod(angle, 360) / 90], screenX(angle), textScale(CARDINAL_SCALE), color);
+				Glyph.TRIANGLE.draw(canvas, screenX(angle), middle, unit, color);
+				Glyph.label(canvas, CARDINALS[Math.floorMod(angle, 360) / 90], screenX(angle), textTop, textScale(CARDINAL_SCALE), color);
 			}
+		}
+		for (Marker marker : markers) {
+			marker(marker);
+		}
+	}
+
+	/** Rolls and fades with the strip, on top of the ticks. */
+	private void marker(Marker marker) {
+		// The shortest way round, from -180 to 180.
+		double aside = ((marker.bearing - heading) % 360 + 540) % 360 - 180;
+		if (Math.abs(aside) <= VISIBLE_DEGREES / 2) {
+			double x = center + aside * pixelsPerDegree;
+			int alpha = (int) Math.round(255 * opacityAt(x));
+			Glyph.DIAMOND.draw(canvas, x, middle, unit, alpha << 24 | marker.rgb);
 		}
 	}
 
@@ -99,7 +135,7 @@ public final class Compass {
 			double x = screenX(angle);
 			rect(x - scaled(TICK_WIDTH) / 2, middle - scaled(height) / 2, scaled(TICK_WIDTH), scaled(height), color);
 			if (large) {
-				label(String.valueOf(Math.floorMod(angle, 360)), x, numberScale(), color);
+				Glyph.label(canvas, String.valueOf(Math.floorMod(angle, 360)), x, textTop, numberScale(), color);
 			}
 		}
 	}
@@ -116,13 +152,17 @@ public final class Compass {
 		return center + (angle - heading) * pixelsPerDegree;
 	}
 
-	/** The configured color, faded towards the ends of the strip. 0 if too faint to draw. */
+	/** White, faded towards the ends of the strip. 0 if too faint to draw. */
 	private int colorAt(int angle) {
-		double fromEnd = halfWidth - Math.abs(screenX(angle) - center);
+		int alpha = (int) Math.round(255 * opacityAt(screenX(angle)));
+		return alpha < MIN_ALPHA ? 0 : alpha << 24 | RGB;
+	}
+
+	private double opacityAt(double x) {
+		double fromEnd = halfWidth - Math.abs(x - center);
 		double fadeWidth = halfWidth * 2 * FADE;
 		double t = fadeWidth <= 0 ? 1 : Math.max(0, Math.min(1, fromEnd / fadeWidth));
-		int alpha = (int) Math.round(255 * config.opacity * t * t * (3 - 2 * t));
-		return alpha < MIN_ALPHA ? 0 : alpha << 24 | RGB;
+		return config.opacity * t * t * (3 - 2 * t);
 	}
 
 	/** Whole screen pixels per font pixel, so text stays sharp. */
@@ -136,43 +176,13 @@ public final class Compass {
 		return Math.min(textScale(NUMBER_SCALE), Math.max(1, fits));
 	}
 
-	private void label(String text, double x, int scale, int color) {
-		// Every glyph has a blank column after it; leave the last one out when centering.
-		int width = (canvas.textWidth(text) - 1) * scale;
-		canvas.text(text, (int) Math.round(x - width / 2.0), textTop, scale, color, true);
-	}
-
-	/** Points down, one screen pixel row at a time so it is smooth at every GUI scale. */
-	private void triangle(double x, int color) {
-		int rows = (int) Math.round(scaled(TRIANGLE_HEIGHT));
-		int top = (int) Math.round(middle - rows / 2.0);
-		int half = (int) Math.round(scaled(TRIANGLE_WIDTH) / 2);
-		int left = (int) Math.round(x);
-		int shadow = unit;
-		for (int pass = 0; pass < 2; pass++) {
-			int offset = pass == 0 ? shadow : 0;
-			for (int row = 0; row < rows; row++) {
-				int reach = (int) Math.round(half * (rows - row) / (double) rows);
-				if (reach > 0) {
-					canvas.fill(left - reach + offset, top + row + offset, left + reach + offset, top + row + 1 + offset,
-							pass == 0 ? darken(color) : color);
-				}
-			}
-		}
-	}
-
 	private void rect(double x, double y, double width, double height, int color) {
 		int left = (int) Math.round(x);
 		int top = (int) Math.round(y);
 		int right = left + Math.max(1, (int) Math.round(width));
 		int bottom = top + Math.max(1, (int) Math.round(height));
-		canvas.fill(left + unit, top + unit, right + unit, bottom + unit, darken(color));
+		canvas.fill(left + unit, top + unit, right + unit, bottom + unit, Glyph.darken(color));
 		canvas.fill(left, top, right, bottom, color);
-	}
-
-	/** The same shade Minecraft uses behind text. */
-	private static int darken(int color) {
-		return (color & 0xFCFCFC) >> 2 | color & 0xFF000000;
 	}
 
 	private double scaled(double size) {

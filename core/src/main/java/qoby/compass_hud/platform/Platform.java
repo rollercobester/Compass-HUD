@@ -39,7 +39,7 @@ public enum Platform {
 				default:
 					return exists("net.minecraftforge.fml.loading.FMLLoader")
 							? fmlVersion("net.minecraftforge.fml.loading.FMLLoader")
-							: (String) find("net.minecraftforge.fml.common.Loader").getField("MC_VERSION").get(null);
+							: (String) find(oldForge("common.Loader")).getField("MC_VERSION").get(null);
 			}
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException("Unable to read the Minecraft version from " + id, e);
@@ -57,7 +57,7 @@ public enum Platform {
 					: "net.minecraftforge.fml.loading.FMLEnvironment";
 			Object side;
 			if (!exists(environment)) {
-				side = find("net.minecraftforge.fml.relauncher.FMLLaunchHandler").getMethod("side").invoke(null);
+				side = find(oldForge("relauncher.FMLLaunchHandler")).getMethod("side").invoke(null);
 			} else {
 				try {
 					side = find(environment).getField("dist").get(null);
@@ -90,6 +90,12 @@ public enum Platform {
 			info = loader.getMethod("getVersionInfo").invoke(instance);
 		}
 		return (String) info.getClass().getMethod("mcVersion").invoke(info);
+	}
+
+	/** Forge until 1.12.2. Its classes were somewhere else on 1.7.10. */
+	private static String oldForge(String name) {
+		String moved = "net.minecraftforge.fml." + name;
+		return exists(moved) ? moved : "cpw.mods.fml." + name;
 	}
 
 	private static boolean exists(String name) {

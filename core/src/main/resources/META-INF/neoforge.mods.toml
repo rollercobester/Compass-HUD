@@ -6,7 +6,8 @@ license="CC0-1.0"
 modId="${id}"
 version="${version}"
 displayName="${name}"
-logoFile="assets/compass_hud/icon.png"
+# Not in a folder: Forge 1.19.4 - 1.20.1 and NeoForge 1.20.2 crash on a path here.
+logoFile="compass_hud.png"
 authors="qoby"
 description="${description}"
 

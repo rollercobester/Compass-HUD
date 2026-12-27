@@ -45,7 +45,8 @@ dependencies {
 	if (unobfuscated) {
 		implementation "net.fabricmc:fabric-loader:${launchLoader}"
 	} else {
-		mappings loom.officialMojangMappings()
+		// Mojang published no names before 1.14.4. Loom needs some, but this launch does not use them.
+		mappings launchMc == '1.14' ? loom.layered {} : loom.officialMojangMappings()
 		modImplementation "net.fabricmc:fabric-loader:${launchLoader}"
 	}
 

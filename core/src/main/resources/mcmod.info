@@ -5,6 +5,6 @@
     "description": "${description}",
     "version": "${version}",
     "authorList": ["qoby"],
-    "logoFile": "assets/compass_hud/icon.png"
+    "logoFile": "compass_hud.png"
   }
 ]

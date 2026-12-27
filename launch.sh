@@ -30,7 +30,7 @@ list_versions() {
 			printf "%-10s %-6s %-22s %s\n", $1, bits[1], bits[2], bits[3]
 		}
 	' "$catalog"
-	printf '\nFabric and Quilt launch every version from 1.14.4 on, with Mod Menu\n(except Quilt on 26.4, which cannot load it yet).\n'
+	printf '\nFabric and Quilt launch every version from 1.14 on, with Mod Menu\n(except Quilt on 1.14 and 26.4, which cannot load it).\n'
 }
 
 gradle_path() {

@@ -13,8 +13,8 @@ targets.findAll { id, target -> target.toolchain == 'forge' }.each { id, target 
 
 def distributionJar = "${archives_base_name}-v${mod_version}+mc[${mc_range}].jar"
 
-// Loom's jars are remapped to the names the game runs on. The others already use them.
-def outputTask = { target -> target.toolchain in ['forge', 'fabric'] ? 'remapJar' : 'jar' }
+// These jars are remapped to the names the game runs on. The others already use them.
+def outputTask = { target -> target.toolchain in ['old-forge', 'forge', 'fabric'] ? 'remapJar' : 'jar' }
 
 def mergeAdapters = tasks.register('mergeAdapters', qoby.build.MergeAdapters) {
 	description = 'Moves every adapter into its own package and writes the target index.'

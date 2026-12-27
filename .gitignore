@@ -2,6 +2,8 @@
 
 .gradle/
 build/
+# a source package, not build output
+!buildSrc/src/main/java/qoby/build/
 out/
 classes/
 

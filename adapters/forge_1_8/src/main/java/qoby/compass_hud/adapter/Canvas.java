@@ -7,7 +7,7 @@ final class Canvas extends LegacyCanvas {
 	private final FontRenderer font;
 
 	Canvas(Minecraft minecraft, double guiScale) {
-		super(minecraft.displayWidth, guiScale);
+		super(minecraft.displayWidth, minecraft.displayHeight, guiScale);
 		font = minecraft.fontRendererObj;
 	}
 

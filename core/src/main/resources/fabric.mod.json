@@ -7,7 +7,7 @@
   "authors": ["qoby"],
   "contact": {},
   "license": "CC0-1.0",
-  "icon": "assets/compass_hud/icon.png",
+  "icon": "compass_hud.png",
   "environment": "client",
   "entrypoints": {
     "client": ["qoby.compass_hud.entrypoint.FabricEntrypoint"],

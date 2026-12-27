@@ -7,6 +7,8 @@ package qoby.compass_hud.hud;
 public interface HudCanvas {
 	int width();
 
+	int height();
+
 	/** Screen pixels per GUI pixel. */
 	double guiScale();
 

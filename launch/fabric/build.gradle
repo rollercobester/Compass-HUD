@@ -6,6 +6,9 @@ plugins {
 
 apply from: '../catalog.gradle'
 
+def loaderVersion = launchCatalog.getProperty("fabric_loader_$launchMc") ?: launchLoader
+def oldModMenu = launchCatalog.getProperty("fabric_mod_menu_$launchMc")
+
 def unobfuscated = !launchMc.startsWith('1.')
 apply plugin: unobfuscated ? 'net.fabricmc.fabric-loom' : 'net.fabricmc.fabric-loom-remap'
 
@@ -21,29 +24,61 @@ repositories {
 			includeGroup 'maven.modrinth'
 		}
 	}
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'TerraformersMC'
+				url = 'https://maven.terraformersmc.com/releases'
+			}
+		}
+		filter {
+			includeGroup 'io.github.prospector'
+		}
+	}
 }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${launchMc}"
 	if (unobfuscated) {
-		implementation "net.fabricmc:fabric-loader:${launchLoader}"
+		implementation "net.fabricmc:fabric-loader:${loaderVersion}"
 	} else {
-		mappings loom.officialMojangMappings()
-		modImplementation "net.fabricmc:fabric-loader:${launchLoader}"
+		// Mojang published no names before 1.14.4. Loom needs some, but this launch does not use them.
+		mappings launchMc == '1.14' ? loom.layered {} : loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${loaderVersion}"
 	}
 	launchFabricMods.each { productionRuntimeMods it }
+	if (oldModMenu) {
+		productionRuntimeMods(oldModMenu) { transitive = false }
+	}
 }
 
 def launcher = javaToolchains.launcherFor {
 	languageVersion = JavaLanguageVersion.of(launchJava)
 }
 
+if (oldModMenu) {
+	tasks.register('installMods', Sync) {
+		into layout.projectDirectory.dir("runs/${launchMc}/mods")
+		from(launchModJar)
+		from(configurations.named('productionRuntimeMods'))
+	}
+}
+
 // Loom registers its jar tasks in afterEvaluate, and the production task looks them up
 // from its constructor. Registering here means the lookup happens after Loom has created them.
 afterEvaluate {
 	tasks.register('runGame', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-		mods.setFrom([launchModJar])
-		mods.from(configurations.named('productionRuntimeMods'))
+		if (oldModMenu) {
+			// This loader reads only the mods folder, and starts from a class that has since moved.
+			dependsOn tasks.named('installMods')
+			mods.setFrom([])
+			def mainClass = net.fabricmc.loom.task.prod.AbstractProductionRunTask.getDeclaredMethod('getMainClass')
+			mainClass.accessible = true
+			mainClass.invoke(delegate).set('net.fabricmc.loader.launch.knot.KnotClient')
+		} else {
+			mods.setFrom([launchModJar])
+			mods.from(configurations.named('productionRuntimeMods'))
+		}
 		runDir = layout.projectDirectory.dir("runs/${launchMc}")
 		useXVFB = false
 		javaLauncher = launcher

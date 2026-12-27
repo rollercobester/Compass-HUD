@@ -3,28 +3,30 @@ package qoby.compass_hud.adapter;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import qoby.compass_hud.CompassHud;
-import qoby.compass_hud.settings.SettingsMenu;
+import qoby.compass_hud.settings.Menu;
 
-/** 26.1+: everything about the settings screen that its versions agree on. */
+/** 26.1+: everything about menu screens that its versions agree on. */
 abstract class ClickScreen extends Screen {
 	private static final int LEFT = leftButton();
 
 	private final Screen parent;
-	private final SettingsMenu menu = CompassHud.settings();
+	private final Menu menu;
 	private boolean mouseDown;
 	private boolean mouseReleased;
 
-	ClickScreen(Screen parent) {
+	ClickScreen(Screen parent, Menu menu) {
 		super(Component.nullToEmpty("Compass HUD"));
 		this.parent = parent;
+		this.menu = menu;
 	}
 
 	void draw(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-		Canvas.drawSettings(graphics, menu, mouseX, mouseY, mouseDown);
+		Canvas.drawMenu(graphics, menu, mouseX, mouseY, mouseDown);
 		// Applied only now, so a click shorter than a frame still counts.
 		mouseDown &= !mouseReleased;
 		mouseReleased = false;
@@ -42,6 +44,26 @@ abstract class ClickScreen extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		mouseReleased |= isLeft(event);
+		return true;
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		menu.typed(event.codepoint());
+		return true;
+	}
+
+	/** Also called for repeats. */
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		String key = InputConstants.getKey(event).getName();
+		if (key.equals("key.keyboard.backspace")) {
+			menu.typed(Menu.BACKSPACE);
+		} else if (key.equals("key.keyboard.enter") || key.equals("key.keyboard.keypad.enter")) {
+			menu.typed(Menu.ENTER);
+		} else {
+			return super.keyPressed(event);
+		}
 		return true;
 	}
 

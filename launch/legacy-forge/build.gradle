@@ -1,4 +1,4 @@
-// Forge 1.8 - 1.20.4, and NeoForge 1.20.2.
+// Forge 1.7.10 - 1.20.4, and NeoForge 1.20.2.
 // The Gradle plugins for these versions no longer launch the game reliably, so this
 // does what the Minecraft launcher does: run the official installer, then start the game.
 import groovy.json.JsonSlurper

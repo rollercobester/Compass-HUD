@@ -3,14 +3,17 @@ package qoby.compass_hud.hud;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CompassTest {
+	private static final List<Marker> NO_MARKERS = Collections.emptyList();
+
 	/** 1920 pixels at GUI scale 4, so sizes are doubled: the strip is 640 wide, 8 pixels per degree, centered on 960. */
-	private static final class Recorder implements HudCanvas {
+	private static class Recorder implements HudCanvas {
 		final List<String> texts = new ArrayList<>();
 		final List<Integer> textCenters = new ArrayList<>();
 		final List<Integer> alphas = new ArrayList<>();
@@ -22,6 +25,11 @@ class CompassTest {
 		@Override
 		public int width() {
 			return width;
+		}
+
+		@Override
+		public int height() {
+			return 1080;
 		}
 
 		@Override
@@ -59,7 +67,7 @@ class CompassTest {
 		Recorder recorder = new Recorder();
 		recorder.width = width;
 		CompassConfig config = new CompassConfig();
-		Compass.render(recorder, heading, config);
+		Compass.render(recorder, heading, config, NO_MARKERS);
 		return recorder;
 	}
 
@@ -132,7 +140,7 @@ class CompassTest {
 			Recorder recorder = new Recorder();
 			recorder.width = 3840;
 			recorder.guiScale = guiScale;
-			Compass.render(recorder, 0, new CompassConfig());
+			Compass.render(recorder, 0, new CompassConfig(), NO_MARKERS);
 			assertEquals(expected[guiScale - 1], recorder.scales.get(recorder.texts.indexOf("N")), "GUI scale " + guiScale);
 		}
 	}
@@ -155,11 +163,26 @@ class CompassTest {
 		CompassConfig config = new CompassConfig();
 		config.distanceFromTop = 10;
 		Recorder moved = new Recorder();
-		Compass.render(moved, 45, config);
+		Compass.render(moved, 45, config, NO_MARKERS);
 		List<int[]> before = render(45).fills;
 		for (int i = 0; i < before.size(); i++) {
 			assertEquals(before.get(i)[1] + 20, moved.fills.get(i)[1]);
 		}
+	}
+
+	@Test
+	void bossBarsMakeRoomForTheCompass() {
+		CompassConfig config = new CompassConfig();
+		Recorder canvas = new Recorder();
+		// The compass is 21 units of 2 screen pixels tall, so 10.5 GUI pixels at GUI scale 4.
+		assertEquals(11 + 3 - 2, Compass.bossBarShift(canvas, config));
+		config.distanceFromTop = 10;
+		assertEquals(16 + 3 - 2, Compass.bossBarShift(canvas, config));
+		config.distanceFromTop = 500;
+		assertEquals(0, Compass.bossBarShift(canvas, config));
+		config.distanceFromTop = 0;
+		config.enabled = false;
+		assertEquals(0, Compass.bossBarShift(canvas, config));
 	}
 
 	@Test
@@ -170,6 +193,43 @@ class CompassTest {
 		config.distanceFromTop = -1;
 		config.opacity = 50;
 		config.validate();
-		Compass.render(new Recorder(), 12, config);
+		Compass.render(new Recorder(), 12, config, NO_MARKERS);
+	}
+
+	@Test
+	void triangleIsMadeOfFontPixelsAndPointsAtTheLetter() {
+		int[] widths = {14, 10, 6, 2};
+		int row = 0;
+		for (int[] fill : render(0).fills) {
+			if (fill[1] > 6 && Math.abs((fill[0] + fill[2]) / 2 - 960) < 8) {
+				assertEquals(widths[row++], fill[2] - fill[0]);
+				assertEquals(2, fill[3] - fill[1]);
+				assertEquals(960, (fill[0] + fill[2]) / 2);
+			}
+		}
+		assertEquals(4, row);
+	}
+
+	@Test
+	void markersSitAtTheirBearingAcrossNorth() {
+		int red = 0xFF0000;
+		List<int[]> drawn = new ArrayList<>();
+		Recorder recorder = new Recorder() {
+			@Override
+			public void fill(int left, int top, int right, int bottom, int color) {
+				if ((color & 0xFFFFFF) == red) {
+					drawn.add(new int[]{left, right});
+				}
+			}
+		};
+		Compass.render(recorder, 355, new CompassConfig(), Collections.singletonList(new Marker(5, red)));
+		assertTrue(!drawn.isEmpty());
+		for (int[] row : drawn) {
+			assertEquals(960 + 80, (row[0] + row[1]) / 2.0);
+		}
+		drawn.clear();
+		// Behind the player and off the strip.
+		Compass.render(recorder, 355, new CompassConfig(), Collections.singletonList(new Marker(-140, red)));
+		assertTrue(drawn.isEmpty());
 	}
 }

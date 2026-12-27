@@ -20,17 +20,15 @@ final class ModListButton {
 
 	static void register(String loaderPackage) {
 		if (findAny(loaderPackage + ".fml.ModLoadingContext") == null) {
-			// Forge 1.8 - 1.12.2 uses ForgeGuiFactory instead.
+			// Forge until 1.12.2 uses ForgeGuiFactory instead.
 			return;
 		}
 		try {
 			Class<?> oldPoints = findAny("net.minecraftforge.fml.ExtensionPoint");
 			if (oldPoints != null) {
-				// Forge 1.13 - 1.16. 1.13.2 still has the older screen class, which the adapter cannot extend.
-				if (findAny("net.minecraft.client.gui.screen.Screen") != null) {
-					Supplier<Object> factory = () -> SCREEN;
-					register(loaderPackage, oldPoints, oldPoints.getField("CONFIGGUIFACTORY").get(null), factory);
-				}
+				// Forge 1.13 - 1.16.
+				Supplier<Object> factory = () -> SCREEN;
+				register(loaderPackage, oldPoints, oldPoints.getField("CONFIGGUIFACTORY").get(null), factory);
 				return;
 			}
 			Class<?> point = findAny(

@@ -6,20 +6,34 @@ A rolling compass strip at the top of the screen, in the style of Rust's. Client
 - Triangles with N, E, S or W at the cardinal directions
 - A fixed tick at the top of the screen marks the exact center
 - Fades out at both ends
+- Boss bars move down to make room for it
+- Waypoints, shown on the compass and in the world
 
 One jar runs on every supported version and loader:
 
 | Loader | Minecraft |
 | --- | --- |
-| Forge | 1.8 – 26.4 |
+| Forge | 1.7.10 – 26.4 |
 | Fabric and Quilt | 1.14 – 26.4 |
 | NeoForge | 1.20.2 – 26.4 |
 
 Fabric API is not needed. Minecraft 1.13 and 1.13.1 are not supported, because neither Forge nor Fabric exists for them.
 
+## Waypoints
+
+Press the middle mouse button to put a waypoint on the side of the block you are looking at, however far away it is. Each side of a block can have its own. If no block is in sight, it goes in the air at the edge of your render distance.
+
+Press it again while aiming at a waypoint to name it, change its color or delete it. The menu opens over the game, which keeps running behind it.
+
+Each waypoint starts with its own color. In the world it is a small diamond that shows through walls, with its name below it. It is faint until you look toward it, dimmer when far away, and fades out as you reach it.
+
+Waypoints belong to the dimension they were placed in. They are not saved: leaving the world or server clears them.
+
+The key can be changed on the settings screen or in Minecraft's Controls, under Miscellaneous. Both always show the same key. By default it shares the middle mouse button with Pick Block, and both keep working, although Controls marks them as a conflict.
+
 ## Configuration
 
-Open the settings screen from the mod list: Mod Menu on Fabric and Quilt, the built-in Mods screen on Forge and NeoForge. It shows the compass as you change it. Forge 1.13.2 has no settings button, because its screens work differently from every later version's; use the file there.
+Open the settings screen from the mod list: Mod Menu on Fabric and Quilt, the built-in Mods screen on Forge and NeoForge. It shows the compass as you change it.
 
 The settings are stored in `config/compass-hud.json`, which can also be edited by hand while the game is running. Changes show up within a second.
 
@@ -30,8 +44,9 @@ The settings are stored in `config/compass-hud.json`, which can also be edited b
 | `width` | `0.333` | Fraction of the screen the strip spans |
 | `distanceFromTop` | `0` | Distance from the top |
 | `opacity` | `1` | |
+| `waypointKey` | `key.mouse.middle` | Places waypoints, and opens the menu of the one you are aiming at |
 
-The rest of the look is fixed, at the top of `Compass.java`.
+`enabled` hides only the strip. `size` and `opacity` also apply to the waypoint icons. The rest of the look is fixed, at the top of `Compass.java` and `Waypoints.java`.
 
 ## Building
 
@@ -43,7 +58,7 @@ The jar is written to `build/libs`. Gradle needs Java 17 or newer to start and d
 
 ## How one jar covers every version
 
-- `core/` has everything that does not touch Minecraft: the loader entrypoints, the config, the settings menu, and the compass drawing. It draws through `HudCanvas`, which has two drawing calls.
+- `core/` has everything that does not touch Minecraft: the loader entrypoints, the config, the settings menu, the waypoints, and the compass drawing. It draws through `HudCanvas`, which has two drawing calls.
 - `adapters/` has one small project per era of Minecraft's HUD code. Each implements `HudCanvas`, hooks into the HUD, and wraps the settings menu in a `Screen`. Code that several eras share is in `adapters/shared/`.
 - `gradle/targets.json` lists the adapters: which loaders and versions each one is for, and what it is compiled against.
 - The build moves each adapter into its own package and writes an index into the jar. At startup the mod picks the newest adapter that is not newer than the running game. `MixinPlugin` does the same for mixins.
@@ -65,7 +80,7 @@ If the newest adapter still works, raise the version limits in `mc_range` (`grad
 ./launch.sh --list
 ```
 
-Fabric and Quilt launches include Mod Menu, except Quilt on 26.4, which cannot load it yet. Loader and Mod Menu versions for these launches are in `launch/versions.properties`. Forge up to 1.20.4 goes through `launch/legacy-forge`, which runs the official Forge installer, because the Gradle plugins for those versions no longer start the game reliably. Its game directories are under `launch/legacy-forge/runs`.
+Fabric and Quilt launches include Mod Menu, except Quilt on 1.14 and 26.4, which cannot load it. Fabric 1.14 runs an older Fabric Loader, because its Mod Menu needs one. Loader and Mod Menu versions for these launches are in `launch/versions.properties`. Forge up to 1.20.4 goes through `launch/legacy-forge`, which runs the official Forge installer, because the Gradle plugins for those versions no longer start the game reliably. Its game directories are under `launch/legacy-forge/runs`.
 
 ## License
 

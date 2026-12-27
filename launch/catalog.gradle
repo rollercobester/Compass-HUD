@@ -1,6 +1,8 @@
 def catalog = new Properties()
 file('../versions.properties').withInputStream { catalog.load(it) }
 
+ext.launchCatalog = catalog
+
 def requested = findProperty('mc')?.toString()
 def entry = requested ? catalog.getProperty(requested) : null
 if (entry == null) {

@@ -5,14 +5,16 @@ import qoby.compass_hud.hud.HudCanvas;
 
 /**
  * Before 1.16 there is no matrix stack to pass around. Minecraft's own wrappers for this moved
- * and were renamed between 1.8 and 1.15, but plain OpenGL is the same on all of them.
+ * and were renamed between 1.7 and 1.15, but plain OpenGL is the same on all of them.
  */
 abstract class LegacyCanvas implements HudCanvas {
 	private final int width;
+	private final int height;
 	private final double guiScale;
 
-	LegacyCanvas(int width, double guiScale) {
+	LegacyCanvas(int width, int height, double guiScale) {
 		this.width = width;
+		this.height = height;
 		this.guiScale = guiScale;
 	}
 
@@ -31,6 +33,11 @@ abstract class LegacyCanvas implements HudCanvas {
 	@Override
 	public int width() {
 		return width;
+	}
+
+	@Override
+	public int height() {
+		return height;
 	}
 
 	@Override
