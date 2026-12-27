@@ -84,7 +84,7 @@ case "$loader" in
 		;;
 	forge)
 		if [[ "$forge_version" == "-" ]]; then
-			echo "Forge never published $version." >&2
+			echo "Forge $version cannot be launched here. See launch/versions.properties." >&2
 			exit 1
 		fi
 		# ForgeGradle 7 only covers the versions that run on Mojang's names.
@@ -109,7 +109,7 @@ if [[ "$no_build" -eq 0 ]]; then
 	./gradlew modJar
 fi
 
-jar="$ROOT/build/libs/$(property archives_base_name)-v$(property mod_version)+mc[$(property mc_range)].jar"
+jar="$ROOT/build/libs/$(property archives_base_name)-v$(property mod_version)+mc$(property mc_range).jar"
 if [[ ! -f "$jar" ]]; then
 	echo "$jar does not exist. Run without --no-build." >&2
 	exit 1
