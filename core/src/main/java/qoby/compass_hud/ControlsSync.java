@@ -1,20 +1,26 @@
 package qoby.compass_hud;
 
-/** Keeps the waypoint key the same in Minecraft's Controls and in the mod's settings. */
+import java.util.EnumMap;
+import java.util.Map;
+
+/** Keeps the keys the same in Minecraft's Controls and in the mod's settings. */
 final class ControlsSync {
 	/** What each side had last time, so whichever changed since is the one to follow. */
-	private String inControls;
-	private String inConfig;
+	private final Map<ModKey, String> inControls = new EnumMap<>(ModKey.class);
+	private final Map<ModKey, String> inConfig = new EnumMap<>(ModKey.class);
 
-	void sync(ControlsKey controls, ConfigFile file) {
-		String shown = controls.controlsKey();
-		if (inControls != null && !shown.equals(inControls)) {
-			file.get().waypointKey = shown;
-			file.save();
-		} else if (!file.get().waypointKey.equals(inConfig)) {
-			controls.setControlsKey(file.get().waypointKey);
+	void sync(Controls controls, ConfigFile file) {
+		for (ModKey key : ModKey.values()) {
+			String shown = controls.controlsKey(key);
+			String saved = key.in(file.get());
+			if (inControls.containsKey(key) && !shown.equals(inControls.get(key))) {
+				key.set(file.get(), shown);
+				file.save();
+			} else if (!saved.equals(inConfig.get(key))) {
+				controls.setControlsKey(key, saved);
+			}
+			inControls.put(key, controls.controlsKey(key));
+			inConfig.put(key, key.in(file.get()));
 		}
-		inControls = controls.controlsKey();
-		inConfig = file.get().waypointKey;
 	}
 }

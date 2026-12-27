@@ -59,6 +59,12 @@ class CompassTest {
 		}
 	}
 
+	private static CompassConfig config() {
+		CompassConfig config = new CompassConfig();
+		config.width = 1.0 / 3;
+		return config;
+	}
+
 	private static Recorder render(double heading) {
 		return render(heading, 1920);
 	}
@@ -66,7 +72,7 @@ class CompassTest {
 	private static Recorder render(double heading, int width) {
 		Recorder recorder = new Recorder();
 		recorder.width = width;
-		CompassConfig config = new CompassConfig();
+		CompassConfig config = config();
 		Compass.render(recorder, heading, config, NO_MARKERS);
 		return recorder;
 	}
@@ -77,10 +83,11 @@ class CompassTest {
 	}
 
 	@Test
-	void eachCardinalIsCenteredWhenFaced() {
-		String[] names = {"N", "E", "S", "W"};
-		for (int i = 0; i < 4; i++) {
-			assertEquals(960, centerOf(render(i * 90), names[i]), 1);
+	void eachDirectionIsCenteredWhenFaced() {
+		String[] names = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+		for (int i = 0; i < 8; i++) {
+			assertEquals(960, centerOf(render(i * 45), names[i]), 1);
+			assertTrue(!render(i * 45).texts.contains(String.valueOf(i * 45)));
 		}
 	}
 
@@ -111,23 +118,60 @@ class CompassTest {
 	}
 
 	@Test
-	void numbersShrinkInsteadOfTouchingInSmallWindows() {
-		assertEquals(2, render(135).scales.get(0));
-		for (int width : new int[]{640, 854, 1280, 1920}) {
-			Recorder recorder = render(135, width);
-			for (int i = 1; i < recorder.texts.size(); i++) {
-				int distance = recorder.textCenters.get(i) - recorder.textCenters.get(i - 1);
-				int textWidth = 17 * recorder.scales.get(i);
-				assertTrue(distance > textWidth, "numbers touch at width " + width);
+	void textShrinksInsteadOfTouchingOrHiding() {
+		int[][] windows = {{854, 480}, {1280, 720}, {1366, 768}, {1920, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}};
+		for (int[] window : windows) {
+			int largest = Math.min(window[0] / 320, window[1] / 240);
+			for (int guiScale = 1; guiScale <= largest; guiScale++) {
+				for (double size = 1; size <= 2; size += 0.5) {
+					for (double width : new double[]{0.3, 0.4, 1}) {
+						Recorder recorder = new Recorder();
+						recorder.width = window[0];
+						recorder.guiScale = guiScale;
+						CompassConfig config = new CompassConfig();
+						config.size = size;
+						config.width = width;
+						Compass.render(recorder, 135, config, NO_MARKERS);
+						assertTextsFit(recorder, window[0] + " wide, GUI scale " + guiScale + ", size " + size + ", width " + width);
+					}
+				}
+			}
+		}
+	}
+
+	private static void assertTextsFit(Recorder recorder, String where) {
+		assertTrue(recorder.texts.containsAll(java.util.Arrays.asList("110", "120", "130", "SE", "140", "150", "160")), where);
+		for (int i = 0; i < recorder.texts.size(); i++) {
+			for (int j = 0; j < i; j++) {
+				int distance = Math.abs(recorder.textCenters.get(i) - recorder.textCenters.get(j));
+				assertTrue(distance > halfWidth(recorder, i) + halfWidth(recorder, j),
+						recorder.texts.get(i) + " touches " + recorder.texts.get(j) + ": " + where);
 			}
 		}
 	}
 
 	@Test
+	void textIsFullSizeByDefault() {
+		Recorder recorder = new Recorder();
+		Compass.render(recorder, 135, new CompassConfig(), NO_MARKERS);
+		assertEquals(2, recorder.scales.get(recorder.texts.indexOf("SE")));
+		assertEquals(2, recorder.scales.get(recorder.texts.indexOf("130")));
+	}
+
+	private static double halfWidth(Recorder recorder, int text) {
+		return (recorder.textWidth(recorder.texts.get(text)) - 1) * recorder.scales.get(text) / 2.0;
+	}
+
+	@Test
+	void numbersNextToADirectionShowInAFullWindow() {
+		assertTrue(render(135).texts.containsAll(java.util.Arrays.asList("130", "SE", "140")));
+	}
+
+	@Test
 	void ticksAreVerticallyCenteredOnEachOther() {
-		// Facing 45, nothing but plain ticks is in view.
 		for (int[] fill : render(45).fills) {
-			if (fill[1] > 0) {
+			// Not the center tick, or the triangle at NE.
+			if (fill[1] > 0 && fill[2] - fill[0] == 2 && Math.abs(fill[0] - 960) > 8) {
 				assertEquals(15, (fill[1] + fill[3]) / 2.0, 1);
 			}
 		}
@@ -140,8 +184,22 @@ class CompassTest {
 			Recorder recorder = new Recorder();
 			recorder.width = 3840;
 			recorder.guiScale = guiScale;
-			Compass.render(recorder, 0, new CompassConfig(), NO_MARKERS);
+			Compass.render(recorder, 0, config(), NO_MARKERS);
 			assertEquals(expected[guiScale - 1], recorder.scales.get(recorder.texts.indexOf("N")), "GUI scale " + guiScale);
+		}
+	}
+
+	@Test
+	void everySizeLooksDifferentAtEveryGuiScale() {
+		int[][] expected = {{1, 2, 3}, {1, 2, 3}, {2, 3, 4}, {2, 3, 4}, {3, 5, 6}, {3, 5, 6}, {4, 6, 8}, {4, 6, 8}};
+		Recorder canvas = new Recorder();
+		CompassConfig config = config();
+		for (int guiScale = 1; guiScale <= expected.length; guiScale++) {
+			canvas.guiScale = guiScale;
+			for (int step = 0; step < 3; step++) {
+				config.size = 1 + step * 0.5;
+				assertEquals(expected[guiScale - 1][step], Compass.unit(canvas, config), config.size + " at GUI scale " + guiScale);
+			}
 		}
 	}
 
@@ -160,7 +218,7 @@ class CompassTest {
 
 	@Test
 	void distanceFromTopMovesEverything() {
-		CompassConfig config = new CompassConfig();
+		CompassConfig config = config();
 		config.distanceFromTop = 10;
 		Recorder moved = new Recorder();
 		Compass.render(moved, 45, config, NO_MARKERS);
@@ -172,7 +230,7 @@ class CompassTest {
 
 	@Test
 	void bossBarsMakeRoomForTheCompass() {
-		CompassConfig config = new CompassConfig();
+		CompassConfig config = config();
 		Recorder canvas = new Recorder();
 		// The compass is 21 units of 2 screen pixels tall, so 10.5 GUI pixels at GUI scale 4.
 		assertEquals(11 + 3 - 2, Compass.bossBarShift(canvas, config));
@@ -187,7 +245,7 @@ class CompassTest {
 
 	@Test
 	void badConfigValuesAreMadeDrawable() {
-		CompassConfig config = new CompassConfig();
+		CompassConfig config = config();
 		config.size = Double.NaN;
 		config.width = -3;
 		config.distanceFromTop = -1;
@@ -222,14 +280,14 @@ class CompassTest {
 				}
 			}
 		};
-		Compass.render(recorder, 355, new CompassConfig(), Collections.singletonList(new Marker(5, red)));
+		Compass.render(recorder, 355, config(), Collections.singletonList(new Marker(5, red)));
 		assertTrue(!drawn.isEmpty());
 		for (int[] row : drawn) {
 			assertEquals(960 + 80, (row[0] + row[1]) / 2.0);
 		}
 		drawn.clear();
 		// Behind the player and off the strip.
-		Compass.render(recorder, 355, new CompassConfig(), Collections.singletonList(new Marker(-140, red)));
+		Compass.render(recorder, 355, config(), Collections.singletonList(new Marker(-140, red)));
 		assertTrue(drawn.isEmpty());
 	}
 }

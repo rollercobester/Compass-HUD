@@ -194,13 +194,17 @@ class SettingsMenuTest {
 
 	/** Clicks the row the way a real mouse does, where the button shows up as a held key too. */
 	private void chooseKey(String key) {
-		int[] at = screen.find("Waypoint key: ");
+		chooseKey("Waypoint key: ", key);
+	}
+
+	private void chooseKey(String row, String key) {
+		int[] at = screen.find(row);
 		held = "key.mouse.left";
 		frame(at[0], at[1], true);
 		frame(at[0], at[1], true);
 		held = null;
 		frame(at[0], at[1], false);
-		screen.find("Waypoint key: press a key");
+		screen.find(row + "press a key");
 		held = key;
 		frame(at[0], at[1], key.equals("key.mouse.left"));
 		held = null;
@@ -215,6 +219,30 @@ class SettingsMenuTest {
 		screen.find("Waypoint key: Left alt");
 		chooseKey("key.mouse.4");
 		screen.find("Waypoint key: Mouse 4");
+	}
+
+	@Test
+	void togglesHaveKeysToo() {
+		screen.find("Toggle compass: Not set");
+		chooseKey("Toggle waypoints: ", "key.keyboard.j");
+		screen.find("Toggle waypoints: J");
+		assertEquals("key.keyboard.j", saved().toggleWaypointsKey);
+		assertEquals("key.keyboard.unknown", saved().toggleCompassKey);
+		assertEquals("key.mouse.middle", saved().waypointKey);
+		click("Waypoints: On");
+		assertFalse(saved().waypoints);
+		assertTrue(saved().enabled);
+	}
+
+	@Test
+	void rowsStayBelowTheCompass() {
+		screen.width = 320;
+		screen.height = 240;
+		screen.guiScale = 1;
+		frame(0, 0, false);
+		int compass = screen.find("N")[3];
+		assertTrue(screen.find("Compass:")[1] - 7 > compass);
+		assertTrue(screen.find("Done")[3] + 6 <= 240);
 	}
 
 	@Test

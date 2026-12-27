@@ -3,52 +3,113 @@ package qoby.compass_hud;
 import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 
 /** Reaches private parts of Minecraft by their types, because their names differ between versions and loaders. */
 public final class Internals {
-	/** Shown as it is: without Fabric API, Fabric does not load a mod's translations. */
-	public static final String KEY_LABEL = "Compass HUD waypoint";
-	/** Under Miscellaneous. */
-	public static final String KEY_CATEGORY = "key.categories.misc";
+	/** The mod's own section in Controls. Before 1.21.9 it is just this text, shown as it is. */
+	public static final String SECTION = "Compass HUD";
+	private static final String SECTION_ID = "keys";
+	/** Where 1.21.9+ looks for the title. */
+	private static final String SECTION_TITLE = "key.category." + CompassHud.MOD_ID + "." + SECTION_ID;
+	private static final String KNOWN_SECTION = "key.categories.misc";
+	private static final String KNOWN_TEXT = "gui.done";
 	private static final int MIDDLE_BUTTON = 2;
+
+	/** Shared by all of the mod's keys. */
+	private static Object section;
+	private static Object titledLanguage;
 
 	private Internals() {
 	}
 
 	/**
-	 * 1.13+: a key set to the middle mouse button. Its category is text until 1.21.8 and an object later.
+	 * 1.13+: one of the mod's keys, for addToControls.
 	 *
 	 * @param mouse the game's constant for mouse buttons
+	 * @param keyboard the same for the keyboard
+	 * @param notSet the number of no key
 	 */
-	public static <K> K newKey(Class<K> keyClass, Object mouse) {
+	public static <K> K newKey(Class<K> keyClass, ModKey key, Object mouse, Object keyboard, int notSet) {
 		try {
 			for (Constructor<?> constructor : keyClass.getConstructors()) {
 				Class<?>[] types = constructor.getParameterTypes();
 				if (types.length == 4 && types[0] == String.class && types[1].isInstance(mouse) && types[2] == int.class) {
-					Object category = types[3] == String.class ? KEY_CATEGORY : miscellaneous(types[3]);
-					return keyClass.cast(constructor.newInstance(KEY_LABEL, mouse, MIDDLE_BUTTON, category));
+					if (types[3] != String.class && !types[3].isInstance(section)) {
+						section = newSection(types[3]);
+					}
+					return keyClass.cast(constructor.newInstance(key.label, key.middleMouse ? mouse : keyboard,
+							key.middleMouse ? MIDDLE_BUTTON : notSet, types[3] == String.class ? SECTION : section));
 				}
 			}
 		} catch (ReflectiveOperationException e) {
-			throw new IllegalStateException("Unable to create the waypoint key", e);
+			throw new IllegalStateException("Unable to create the key to " + key.label, e);
 		}
-		throw new IllegalStateException("Unable to create the waypoint key");
+		throw new IllegalStateException("Unable to create the key to " + key.label);
 	}
 
-	private static Object miscellaneous(Class<?> categoryClass) throws IllegalAccessException {
-		for (Field field : categoryClass.getDeclaredFields()) {
-			if (field.getType() == categoryClass && Modifier.isStatic(field.getModifiers())) {
-				field.setAccessible(true);
-				Object category = field.get(null);
-				if (String.valueOf(category).contains("misc")) {
-					return category;
+	/** 1.21.9+: registers a section, which is an object named by an id. */
+	private static Object newSection(Class<?> sectionClass) throws ReflectiveOperationException {
+		for (Method register : sectionClass.getDeclaredMethods()) {
+			Class<?>[] types = register.getParameterTypes();
+			if (isPublicStatic(register) && register.getReturnType() == sectionClass
+					&& types.length == 1 && types[0] != String.class) {
+				return register.invoke(null, newId(types[0]));
+			}
+		}
+		throw new IllegalStateException("Unable to create a section in Controls");
+	}
+
+	private static Object newId(Class<?> idClass) throws ReflectiveOperationException {
+		for (Method create : idClass.getDeclaredMethods()) {
+			if (isPublicStatic(create) && create.getReturnType() == idClass
+					&& Arrays.equals(create.getParameterTypes(), new Class<?>[]{String.class, String.class})) {
+				return create.invoke(null, CompassHud.MOD_ID, SECTION_ID);
+			}
+		}
+		throw new IllegalStateException("Unable to create an id");
+	}
+
+	private static boolean isPublicStatic(Method method) {
+		return Modifier.isStatic(method.getModifiers()) && Modifier.isPublic(method.getModifiers());
+	}
+
+	/**
+	 * Adds the section's title to the game's texts, for 1.21.9+. Without Fabric API, Fabric does not load
+	 * a mod's own. Call it often: the game replaces its texts when resources or the language change.
+	 */
+	static void titleSection(Object language) {
+		if (language == titledLanguage) {
+			return;
+		}
+		titledLanguage = language;
+		for (Class<?> type = language.getClass(); type != null; type = type.getSuperclass()) {
+			for (Field field : type.getDeclaredFields()) {
+				if (field.getType() != Map.class || Modifier.isStatic(field.getModifiers())) {
+					continue;
+				}
+				try {
+					field.setAccessible(true);
+					Map<?, ?> texts = (Map<?, ?>) field.get(language);
+					if (texts != null && texts.get(KNOWN_TEXT) instanceof String) {
+						// The game's own map cannot be changed.
+						Map<Object, Object> extended = new HashMap<>(texts);
+						extended.put(SECTION_TITLE, SECTION);
+						field.set(language, extended);
+						return;
+					}
+				} catch (IllegalAccessException | RuntimeException e) {
+					CompassHud.LOGGER.warn("Unable to title the section in Controls", e);
+					return;
 				}
 			}
 		}
-		throw new IllegalStateException("Unable to find the Miscellaneous category");
 	}
 
 	/**
@@ -64,6 +125,7 @@ public final class Internals {
 					Object value = field.get(null);
 					if (value instanceof Map) {
 						((Map<?, ?>) value).values().remove(key);
+						orderSection((Map<?, ?>) value);
 					} else if (value instanceof Collection) {
 						((Collection<?>) value).remove(key);
 					}
@@ -89,7 +151,16 @@ public final class Internals {
 			Array.set(extended, length, key);
 			all.set(options, extended);
 		} catch (IllegalAccessException e) {
-			throw new IllegalStateException("Unable to add the waypoint key to Controls", e);
+			throw new IllegalStateException("Unable to add a key to Controls", e);
+		}
+	}
+
+	/** 1.12 - 1.21.8 have a map with the place of each section, and crash on one that is not in it. */
+	@SuppressWarnings("unchecked")
+	private static void orderSection(Map<?, ?> map) {
+		if (map.get(KNOWN_SECTION) instanceof Integer && !map.containsKey(SECTION)) {
+			Map<String, Integer> places = (Map<String, Integer>) map;
+			places.put(SECTION, Collections.max(places.values()) + 1);
 		}
 	}
 }

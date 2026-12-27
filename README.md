@@ -3,7 +3,7 @@
 A rolling compass strip at the top of the screen, in the style of Rust's. Client-side only.
 
 - Small ticks every 5°, large ticks with the heading under them every 10°
-- Triangles with N, E, S or W at the cardinal directions
+- Triangles with N, NE, E, SE, S, SW, W or NW at the eight directions
 - A fixed tick at the top of the screen marks the exact center
 - Fades out at both ends
 - Boss bars move down to make room for it
@@ -32,7 +32,17 @@ Waypoints belong to the dimension they were placed in, and are saved for each wo
 - A singleplayer world keeps them in its own save folder, in `compass-hud-waypoints.json`, so they are copied and deleted with it.
 - Servers have a file each under `compass-hud/servers` in the game directory, named after their address. Games opened to LAN are told apart by the host and world name, because their address changes.
 
-The key can be changed on the settings screen or in Minecraft's Controls, under Miscellaneous. Both always show the same key. By default it shares the middle mouse button with Pick Block, and both keep working, although Controls marks them as a conflict.
+By default the key shares the middle mouse button with Pick Block, and both keep working, although Controls marks them as a conflict.
+
+## Keys
+
+All keys can be changed on the settings screen or in Minecraft's Controls, under Compass HUD. Both always show the same keys.
+
+| Key | Default | |
+| --- | --- | --- |
+| Place or edit waypoint | Middle mouse button | |
+| Toggle compass | Not set | Hides the compass. Waypoints still show in the world |
+| Toggle waypoints | Not set | Hides waypoints everywhere. The waypoint key does nothing until they are back |
 
 ## Configuration
 
@@ -42,14 +52,17 @@ The settings are stored in `config/compass-hud.json`, which can also be edited b
 
 | Setting | Default | |
 | --- | --- | --- |
-| `enabled` | `true` | |
-| `size` | `1` | Size of everything but the width. 1 is half of Minecraft's GUI scale. Rounded up to whole screen pixels |
-| `width` | `0.333` | Fraction of the screen the strip spans |
+| `enabled` | `true` | Shows the compass |
+| `waypoints` | `true` | Shows waypoints |
+| `size` | `1` | Size of everything but the width. 1, the smallest, is half of Minecraft's GUI scale, rounded up to whole screen pixels. Each 0.5 more adds at least one |
+| `width` | `0.4` | Fraction of the screen the strip spans, at least 0.3 |
 | `distanceFromTop` | `0` | Distance from the top |
 | `opacity` | `1` | |
 | `waypointKey` | `key.mouse.middle` | Places waypoints, and opens the menu of the one you are aiming at |
+| `toggleCompassKey` | `key.keyboard.unknown` | Not set |
+| `toggleWaypointsKey` | `key.keyboard.unknown` | Not set |
 
-`enabled` hides only the strip. `size` and `opacity` also apply to the waypoint icons. The rest of the look is fixed, at the top of `Compass.java` and `Waypoints.java`.
+`size` and `opacity` also apply to the waypoint icons. The rest of the look is fixed, at the top of `Compass.java` and `Waypoints.java`.
 
 ## Building
 

@@ -3,7 +3,7 @@ package qoby.compass_hud.adapter;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import qoby.compass_hud.CompassHud;
-import qoby.compass_hud.ControlsKey;
+import qoby.compass_hud.Controls;
 
 import java.util.Locale;
 
@@ -25,7 +25,7 @@ final class Keys {
 			return buttonName(code - FIRST_BUTTON);
 		}
 		String name = code == Keyboard.KEY_NONE || code >= Keyboard.KEYBOARD_SIZE ? null : Keyboard.getKeyName(code);
-		return name == null ? ControlsKey.NOT_SET : keyName(name);
+		return name == null ? Controls.NOT_SET : keyName(name);
 	}
 
 	/** The other way round. Not set if this version has no such key. */

@@ -4,7 +4,8 @@ import java.util.List;
 
 /** Draws the rolling strip. Knows nothing about Minecraft; see HudCanvas. */
 public final class Compass {
-	private static final String[] CARDINALS = {"N", "E", "S", "W"};
+	private static final String[] DIRECTIONS = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+	private static final int DIRECTION_DEGREES = 45;
 	private static final int RGB = 0xFFFFFF;
 	/** Degrees across the strip. */
 	private static final double VISIBLE_DEGREES = 80;
@@ -22,14 +23,15 @@ public final class Compass {
 	private static final double TEXT_GAP = 2;
 	/** Text sizes. Rounded to whole screen pixels to stay sharp. */
 	private static final double NUMBER_SCALE = 0.75;
-	private static final double CARDINAL_SCALE = 1;
+	private static final double SMALLEST_NUMBER_SCALE = 0.5;
+	/** The widest texts, in font pixels: three digits, and NE or the like. */
+	private static final int NUMBER_WIDTH = 17;
+	private static final int DIRECTION_WIDTH = 11;
 
 	/** Minecraft draws text this transparent as fully opaque. */
 	static final int MIN_ALPHA = 8;
 	/** In font pixels, with the shadow. */
 	private static final int TEXT_HEIGHT = 8;
-	/** Three digits of six pixels each, plus a gap to the next number. */
-	private static final int NUMBER_WIDTH = 21;
 	private static final double CENTER_TICK_GAP = 1;
 
 	/** Where Minecraft's first boss bar starts, and the room to leave above it. In GUI pixels. */
@@ -47,6 +49,9 @@ public final class Compass {
 	private final double centerTickTop;
 	private final double middle;
 	private final int textTop;
+	/** Screen pixels per font pixel. Whole ones, to stay sharp. */
+	private int directionScale;
+	private int numberScale;
 
 	private Compass(HudCanvas canvas, double heading, CompassConfig config) {
 		this.canvas = canvas;
@@ -61,12 +66,34 @@ public final class Compass {
 		double top = centerTickTop + scaled(CENTER_TICK_HEIGHT + CENTER_TICK_GAP);
 		middle = top + scaled(tallest / 2);
 		textTop = (int) Math.round(top + scaled(tallest + TEXT_GAP));
+		chooseTextScales();
+	}
+
+	/** The largest at which NE and the numbers beside it do not touch, numbers shrinking first. */
+	private void chooseTextScales() {
+		double room = SMALL_TICK_DEGREES * pixelsPerDegree;
+		for (directionScale = unit; directionScale > 1; directionScale--) {
+			int smallest = (int) Math.ceil(directionScale * SMALLEST_NUMBER_SCALE);
+			for (numberScale = (int) Math.round(directionScale * NUMBER_SCALE); numberScale >= smallest; numberScale--) {
+				int gap = numberScale;
+				if ((DIRECTION_WIDTH * directionScale + NUMBER_WIDTH * numberScale) / 2.0 + gap <= room) {
+					return;
+				}
+			}
+		}
+		numberScale = 1;
 	}
 
 	/** Screen pixels per unit, which all sizes are in. */
 	public static int unit(HudCanvas canvas, CompassConfig config) {
+		int normal = Math.max(1, roundUp(canvas.guiScale() / 2));
+		// Each half step in size adds at least a pixel, or 150% and 200% would look the same at small GUI scales.
+		return Math.max(roundUp(normal * config.size), roundUp(normal + 2 * (config.size - 1)));
+	}
+
+	private static int roundUp(double value) {
 		// Less a hair, so rounding noise does not add a whole pixel.
-		return Math.max(1, (int) Math.ceil(canvas.guiScale() / 2 * config.size - 1e-6));
+		return (int) Math.ceil(value - 1e-6);
 	}
 
 	/**
@@ -85,7 +112,7 @@ public final class Compass {
 		if (!config.enabled || compass.centerTickTop > canvas.height() / 3.0) {
 			return 0;
 		}
-		double bottom = compass.textTop + TEXT_HEIGHT * compass.textScale(CARDINAL_SCALE);
+		double bottom = compass.textTop + TEXT_HEIGHT * compass.directionScale;
 		return Math.max(0, (int) Math.ceil(bottom / canvas.guiScale()) + BOSS_BARS_GAP - BOSS_BARS_TOP);
 	}
 
@@ -93,11 +120,12 @@ public final class Compass {
 		centerTick();
 		ticks(SMALL_TICK_DEGREES, SMALL_TICK_HEIGHT, false);
 		ticks(LARGE_TICK_DEGREES, LARGE_TICK_HEIGHT, true);
-		for (int angle = firstAngle(90); angle <= lastAngle(); angle += 90) {
+		for (int angle = firstAngle(DIRECTION_DEGREES); angle <= lastAngle(); angle += DIRECTION_DEGREES) {
 			int color = colorAt(angle);
 			if (color != 0) {
 				Glyph.TRIANGLE.draw(canvas, screenX(angle), middle, unit, color);
-				Glyph.label(canvas, CARDINALS[Math.floorMod(angle, 360) / 90], screenX(angle), textTop, textScale(CARDINAL_SCALE), color);
+				String name = DIRECTIONS[Math.floorMod(angle, 360) / DIRECTION_DEGREES];
+				Glyph.label(canvas, name, screenX(angle), textTop, directionScale, color);
 			}
 		}
 		for (Marker marker : markers) {
@@ -127,7 +155,7 @@ public final class Compass {
 
 	private void ticks(int step, double height, boolean large) {
 		for (int angle = firstAngle(step); angle <= lastAngle(); angle += step) {
-			boolean replaced = angle % 90 == 0 || (!large && angle % LARGE_TICK_DEGREES == 0);
+			boolean replaced = angle % DIRECTION_DEGREES == 0 || (!large && angle % LARGE_TICK_DEGREES == 0);
 			int color = colorAt(angle);
 			if (replaced || color == 0) {
 				continue;
@@ -135,7 +163,7 @@ public final class Compass {
 			double x = screenX(angle);
 			rect(x - scaled(TICK_WIDTH) / 2, middle - scaled(height) / 2, scaled(TICK_WIDTH), scaled(height), color);
 			if (large) {
-				Glyph.label(canvas, String.valueOf(Math.floorMod(angle, 360)), x, textTop, numberScale(), color);
+				Glyph.label(canvas, String.valueOf(Math.floorMod(angle, 360)), x, textTop, numberScale, color);
 			}
 		}
 	}
@@ -163,17 +191,6 @@ public final class Compass {
 		double fadeWidth = halfWidth * 2 * FADE;
 		double t = fadeWidth <= 0 ? 1 : Math.max(0, Math.min(1, fromEnd / fadeWidth));
 		return config.opacity * t * t * (3 - 2 * t);
-	}
-
-	/** Whole screen pixels per font pixel, so text stays sharp. */
-	private int textScale(double size) {
-		return Math.max(1, (int) Math.round(scaled(size)));
-	}
-
-	/** Shrinks the numbers in narrow windows, where they would run into each other. */
-	private int numberScale() {
-		int fits = (int) (LARGE_TICK_DEGREES * pixelsPerDegree / NUMBER_WIDTH);
-		return Math.min(textScale(NUMBER_SCALE), Math.max(1, fits));
 	}
 
 	private void rect(double x, double y, double width, double height, int color) {

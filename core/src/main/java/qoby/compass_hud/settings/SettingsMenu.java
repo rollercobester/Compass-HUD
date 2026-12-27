@@ -2,10 +2,12 @@ package qoby.compass_hud.settings;
 
 import qoby.compass_hud.ConfigFile;
 import qoby.compass_hud.KeyInput;
+import qoby.compass_hud.ModKey;
 import qoby.compass_hud.hud.Compass;
 import qoby.compass_hud.hud.CompassConfig;
 import qoby.compass_hud.hud.Marker;
 
+import java.util.Collections;
 import java.util.List;
 
 /** Everything about the compass, with a preview of it. */
@@ -14,6 +16,8 @@ public final class SettingsMenu extends Menu {
 	private static final int FILLED = 0xFF4A5A6A;
 	/** GUI pixels down from the middle, to leave room for the compass. */
 	private static final int SHIFT = 12;
+	/** Tighter than usual, to fit under the compass on the smallest screen. */
+	private static final int GAP = 2;
 
 	private final ConfigFile file;
 	private final KeyInput input;
@@ -22,8 +26,8 @@ public final class SettingsMenu extends Menu {
 
 	private CompassConfig config;
 	private boolean changed;
-	/** Waiting for the new waypoint key, and for everything to be released before that. */
-	private boolean choosingKey;
+	/** Waiting for what this key becomes, and for everything to be released before that. Null if not. */
+	private ModKey choosing;
 	private boolean released;
 
 	/**
@@ -40,7 +44,7 @@ public final class SettingsMenu extends Menu {
 	@Override
 	protected void draw() {
 		config = file.get();
-		if (choosingKey) {
+		if (choosing != null) {
 			clicked = false;
 			chooseKey();
 		}
@@ -56,27 +60,32 @@ public final class SettingsMenu extends Menu {
 		int rowHeight = ROW * scale;
 		int pitch = (ROW + GAP) * scale;
 		int x = (canvas.width() - width) / 2;
-		int y = (height - pitch * (Setting.ALL.size() + 2)) / 2 + SHIFT * scale;
-		for (Setting setting : Setting.ALL) {
-			if (!setting.isToggle()) {
-				if (drags(setting, x, y, width, rowHeight)) {
-					setting.setPosition(config, mouseAlong(x, width));
-					changed = true;
-				}
-				slider(setting, setting.label(config), setting.position(config), FILLED, x, y, width, rowHeight);
-			} else if (button(setting.label(config), x, y, width, rowHeight)) {
+		int y = (height - pitch * (Setting.SLIDERS.size() + ModKey.values().length + 2)) / 2 + SHIFT * scale;
+		int half = (width - GAP * scale) / 2;
+		for (int i = 0; i < Setting.TOGGLES.size(); i++) {
+			Setting setting = Setting.TOGGLES.get(i);
+			if (button(setting.label(config), i == 0 ? x : x + width - half, y, half, rowHeight)) {
 				setting.flip(config);
 				changed = true;
 			}
-			y += pitch;
-		}
-		String key = choosingKey ? "press a key" : KeyNames.pretty(config.waypointKey);
-		if (button("Waypoint key: " + key, x, y, width, rowHeight)) {
-			choosingKey = true;
-			released = false;
 		}
 		y += pitch;
-		int half = (width - GAP * scale) / 2;
+		for (Setting setting : Setting.SLIDERS) {
+			if (drags(setting, x, y, width, rowHeight)) {
+				setting.setPosition(config, mouseAlong(x, width));
+				changed = true;
+			}
+			slider(setting, setting.label(config), setting.position(config), FILLED, x, y, width, rowHeight);
+			y += pitch;
+		}
+		for (ModKey key : ModKey.values()) {
+			String name = choosing == key ? "press a key" : KeyNames.pretty(key.in(config));
+			if (button((key == ModKey.WAYPOINT ? "Waypoint key" : key.label) + ": " + name, x, y, width, rowHeight)) {
+				choosing = key;
+				released = false;
+			}
+			y += pitch;
+		}
 		if (button("Reset", x, y, half, rowHeight)) {
 			file.reset();
 			config = file.get();
@@ -84,7 +93,7 @@ public final class SettingsMenu extends Menu {
 		if (button("Done", x + width - half, y, half, rowHeight)) {
 			close();
 		}
-		Compass.render(canvas, heading, config, markers);
+		Compass.render(canvas, heading, config, config.waypoints ? markers : Collections.emptyList());
 	}
 
 	/** Left click and Escape keep the old key; the game already closes the screen on Escape. */
@@ -93,11 +102,11 @@ public final class SettingsMenu extends Menu {
 		if (key == null) {
 			released = true;
 		} else if (released) {
-			choosingKey = false;
 			if (!key.equals("key.mouse.left") && !key.equals("key.keyboard.escape")) {
-				config.waypointKey = key;
+				choosing.set(config, key);
 				file.save();
 			}
+			choosing = null;
 		}
 	}
 }

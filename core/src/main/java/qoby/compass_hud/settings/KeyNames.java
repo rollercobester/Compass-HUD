@@ -1,6 +1,6 @@
 package qoby.compass_hud.settings;
 
-import qoby.compass_hud.ControlsKey;
+import qoby.compass_hud.Controls;
 
 /** Turns a key's saved name into something to read: key.mouse.middle to Middle mouse. */
 final class KeyNames {
@@ -11,7 +11,7 @@ final class KeyNames {
 	}
 
 	static String pretty(String key) {
-		if (key.equals(ControlsKey.NOT_SET)) {
+		if (key.equals(Controls.NOT_SET)) {
 			return "Not set";
 		}
 		if (key.startsWith(MOUSE)) {

@@ -9,7 +9,7 @@ import java.io.File;
  * What the mod needs from one era of Minecraft. Each folder in adapters/ has a class named
  * Adapter implementing this; its constructor hooks up HUD drawing if no mixin does.
  */
-public interface GameAdapter extends KeyInput, ControlsKey {
+public interface GameAdapter extends KeyInput, Controls {
 	File gameDirectory();
 
 	/**
@@ -27,6 +27,11 @@ public interface GameAdapter extends KeyInput, ControlsKey {
 	/** True while the game is still starting or reloading, when it may read its options again. */
 	default boolean isLoading() {
 		return false;
+	}
+
+	/** The game's texts, for versions where the title of a section in Controls has to be one of them. */
+	default Object language() {
+		return null;
 	}
 
 	/** An object that is replaced whenever the player joins a world or server. */

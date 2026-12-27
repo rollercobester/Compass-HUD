@@ -18,17 +18,20 @@ import org.lwjgl.glfw.GLFWMouseButtonCallback;
 import qoby.compass_hud.CompassHud;
 import qoby.compass_hud.GameAdapter;
 import qoby.compass_hud.Internals;
+import qoby.compass_hud.ModKey;
 import qoby.compass_hud.settings.Menu;
 import qoby.compass_hud.waypoint.Target;
 
 import java.io.File;
+import java.util.EnumMap;
+import java.util.Map;
 
 /** 1.14 - 1.21.11: everything these versions agree on. The rest is in Era. */
 abstract class Game implements GameAdapter {
 	private static final String KEY = "key.";
 
 	private boolean listening;
-	private KeyMapping waypointKey;
+	private final Map<ModKey, KeyMapping> keys = new EnumMap<>(ModKey.class);
 
 	@Override
 	public File gameDirectory() {
@@ -108,19 +111,22 @@ abstract class Game implements GameAdapter {
 	}
 
 	@Override
-	public String controlsKey() {
-		if (waypointKey == null) {
-			waypointKey = Internals.newKey(KeyMapping.class, InputConstants.Type.MOUSE);
-			Internals.addToControls(Minecraft.getInstance().options, waypointKey);
+	public String controlsKey(ModKey key) {
+		if (keys.isEmpty()) {
+			for (ModKey each : ModKey.values()) {
+				keys.put(each, Internals.newKey(KeyMapping.class, each,
+						InputConstants.Type.MOUSE, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN));
+				Internals.addToControls(Minecraft.getInstance().options, keys.get(each));
+			}
 			KeyMapping.resetMapping();
 		}
-		return waypointKey.saveString();
+		return keys.get(key).saveString();
 	}
 
 	@Override
-	public void setControlsKey(String name) {
+	public void setControlsKey(ModKey key, String name) {
 		try {
-			waypointKey.setKey(InputConstants.getKey(name));
+			keys.get(key).setKey(InputConstants.getKey(name));
 		} catch (IllegalArgumentException e) {
 			// Not a key on this version.
 		}

@@ -15,10 +15,14 @@ final class Setting {
 		void set(CompassConfig config, double value);
 	}
 
-	static final List<Setting> ALL = Arrays.asList(
+	/** Side by side. */
+	static final List<Setting> TOGGLES = Arrays.asList(
 			new Setting("Compass", null, 0, 1, 1, c -> c.enabled ? 1 : 0, (c, v) -> c.enabled = v > 0),
-			new Setting("Size", "%", 50, 200, 50, c -> c.size * 100, (c, v) -> c.size = v / 100),
-			new Setting("Width", "% of screen", 10, 100, 1, c -> c.width * 100, (c, v) -> c.width = v / 100),
+			new Setting("Waypoints", null, 0, 1, 1, c -> c.waypoints ? 1 : 0, (c, v) -> c.waypoints = v > 0));
+
+	static final List<Setting> SLIDERS = Arrays.asList(
+			new Setting("Size", "%", 100, 200, 50, c -> c.size * 100, (c, v) -> c.size = v / 100),
+			new Setting("Width", "% of screen", 30, 100, 1, c -> c.width * 100, (c, v) -> c.width = v / 100),
 			new Setting("Distance from top", "", 0, 30, 1, c -> c.distanceFromTop, (c, v) -> c.distanceFromTop = v),
 			new Setting("Opacity", "%", 10, 100, 1, c -> c.opacity * 100, (c, v) -> c.opacity = v / 100));
 

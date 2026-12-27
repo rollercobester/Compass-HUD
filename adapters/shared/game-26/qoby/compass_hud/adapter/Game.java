@@ -9,6 +9,7 @@ import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.locale.Language;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -20,6 +21,7 @@ import org.joml.Matrix4f;
 import qoby.compass_hud.CompassHud;
 import qoby.compass_hud.GameAdapter;
 import qoby.compass_hud.Internals;
+import qoby.compass_hud.ModKey;
 import qoby.compass_hud.mixin.BobInvoker;
 import qoby.compass_hud.settings.Menu;
 import qoby.compass_hud.waypoint.Dimension;
@@ -27,7 +29,9 @@ import qoby.compass_hud.waypoint.Target;
 import qoby.compass_hud.waypoint.View;
 
 import java.io.File;
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -37,7 +41,7 @@ import java.util.Set;
 public abstract class Game implements GameAdapter {
 	private static final Set<String> HELD = new LinkedHashSet<>();
 
-	private KeyMapping waypointKey;
+	private final Map<ModKey, KeyMapping> keys = new EnumMap<>(ModKey.class);
 
 	abstract GameRenderState state();
 
@@ -54,19 +58,22 @@ public abstract class Game implements GameAdapter {
 	}
 
 	@Override
-	public String controlsKey() {
-		if (waypointKey == null) {
-			waypointKey = Internals.newKey(KeyMapping.class, InputConstants.Type.MOUSE);
-			Internals.addToControls(Minecraft.getInstance().options, waypointKey);
+	public String controlsKey(ModKey key) {
+		if (keys.isEmpty()) {
+			for (ModKey each : ModKey.values()) {
+				keys.put(each, Internals.newKey(KeyMapping.class, each,
+						InputConstants.Type.MOUSE, InputConstants.UNKNOWN.getType(), InputConstants.UNKNOWN.getValue()));
+				Internals.addToControls(Minecraft.getInstance().options, keys.get(each));
+			}
 			KeyMapping.resetMapping();
 		}
-		return waypointKey.saveString();
+		return keys.get(key).saveString();
 	}
 
 	@Override
-	public void setControlsKey(String name) {
+	public void setControlsKey(ModKey key, String name) {
 		try {
-			waypointKey.setKey(InputConstants.getKey(name));
+			keys.get(key).setKey(InputConstants.getKey(name));
 		} catch (IllegalArgumentException e) {
 			// Not a key on this version.
 		}
@@ -95,6 +102,11 @@ public abstract class Game implements GameAdapter {
 	@Override
 	public void openMenu(Menu menu) {
 		Adapter.open(new OverlayScreen(menu));
+	}
+
+	@Override
+	public Object language() {
+		return Language.getInstance();
 	}
 
 	@Override

@@ -18,6 +18,7 @@ import qoby.compass_hud.waypoint.Waypoints;
 import java.io.File;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 public final class CompassHud {
 	public static final String MOD_ID = "compass_hud";
@@ -29,8 +30,7 @@ public final class CompassHud {
 	private static double heading;
 	private static List<Marker> markers = Collections.emptyList();
 	private static View view;
-	private static boolean waypointKeyDown;
-	private static final RecentPresses PRESSES = new RecentPresses();
+	private static final KeyPresses KEYS = new KeyPresses();
 	private static final ControlsSync CONTROLS = new ControlsSync();
 	private static int bossBarShift;
 	private static boolean drawn;
@@ -75,7 +75,12 @@ public final class CompassHud {
 		}
 		heading = yaw + 180.0;
 		CompassConfig config = config().get();
-		waypoints(canvas, config, partialTick);
+		Set<ModKey> pressed = KEYS.next(adapter, config());
+		if (adapter.isScreenOpen()) {
+			pressed.clear();
+		}
+		toggle(pressed, config);
+		waypoints(canvas, config, partialTick, pressed.contains(ModKey.WAYPOINT));
 		Compass.render(canvas, heading, config, markers);
 		bossBarShift = Compass.bossBarShift(canvas, config);
 	}
@@ -89,6 +94,10 @@ public final class CompassHud {
 	public static void tick() {
 		if (adapter != null && !adapter.isLoading()) {
 			CONTROLS.sync(adapter, config());
+			Object language = adapter.language();
+			if (language != null) {
+				Internals.titleSection(language);
+			}
 		}
 	}
 
@@ -99,25 +108,34 @@ public final class CompassHud {
 
 	/** Called by the adapter for every key and button press, so quick ones between two frames count too. */
 	public static void pressed(String key) {
-		PRESSES.add(key);
+		KEYS.add(key);
 	}
 
-	private static void waypoints(HudCanvas canvas, CompassConfig config, float partialTick) {
+	private static void toggle(Set<ModKey> pressed, CompassConfig config) {
+		if (pressed.contains(ModKey.TOGGLE_COMPASS)) {
+			config.enabled = !config.enabled;
+			config().save();
+		}
+		if (pressed.contains(ModKey.TOGGLE_WAYPOINTS)) {
+			config.waypoints = !config.waypoints;
+			config().save();
+		}
+	}
+
+	private static void waypoints(HudCanvas canvas, CompassConfig config, float partialTick, boolean keyPressed) {
 		WAYPOINTS.enter(adapter.session(), CompassHud::waypointFile);
+		if (!adapter.isScreenOpen()) {
+			WAYPOINTS.saveEdits();
+		}
 		adapter.captureView();
-		if (view == null) {
+		if (view == null || !config.waypoints) {
+			markers = Collections.emptyList();
 			return;
 		}
 		String dimension = adapter.dimension();
-		boolean down = !config.waypointKey.equals(ControlsKey.NOT_SET)
-				&& PRESSES.take(config.waypointKey) | adapter.isDown(config.waypointKey);
-		if (!adapter.isScreenOpen()) {
-			WAYPOINTS.saveEdits();
-			if (down && !waypointKeyDown) {
-				waypointKeyPressed(canvas, config, adapter.lookingAt(partialTick), dimension);
-			}
+		if (keyPressed) {
+			waypointKeyPressed(canvas, config, adapter.lookingAt(partialTick), dimension);
 		}
-		waypointKeyDown = down;
 		WAYPOINTS.render(canvas, view, dimension, config);
 		markers = WAYPOINTS.markers(view, dimension);
 	}

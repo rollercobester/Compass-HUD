@@ -18,10 +18,12 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.GL11;
 import qoby.compass_hud.CompassHud;
 import qoby.compass_hud.GameAdapter;
 import qoby.compass_hud.Internals;
+import qoby.compass_hud.ModKey;
 import qoby.compass_hud.settings.Menu;
 import qoby.compass_hud.waypoint.Dimension;
 import qoby.compass_hud.waypoint.Target;
@@ -29,6 +31,8 @@ import qoby.compass_hud.waypoint.View;
 
 import java.io.File;
 import java.nio.FloatBuffer;
+import java.util.EnumMap;
+import java.util.Map;
 
 /** 1.9 - 1.12.2. */
 public final class Adapter implements GameAdapter {
@@ -36,7 +40,7 @@ public final class Adapter implements GameAdapter {
 	private static final double SIGHT_PART = 64;
 
 	private final FloatBuffer buffer = BufferUtils.createFloatBuffer(16);
-	private KeyBinding waypointKey;
+	private final Map<ModKey, KeyBinding> keys = new EnumMap<>(ModKey.class);
 
 	public Adapter() {
 		MinecraftForge.EVENT_BUS.register(this);
@@ -123,18 +127,21 @@ public final class Adapter implements GameAdapter {
 	}
 
 	@Override
-	public String controlsKey() {
-		if (waypointKey == null) {
-			waypointKey = new KeyBinding(Internals.KEY_LABEL, Keys.MIDDLE_BUTTON, Internals.KEY_CATEGORY);
-			Internals.addToControls(Minecraft.getMinecraft().gameSettings, waypointKey);
+	public String controlsKey(ModKey key) {
+		if (keys.isEmpty()) {
+			for (ModKey each : ModKey.values()) {
+				int code = each.middleMouse ? Keys.MIDDLE_BUTTON : Keyboard.KEY_NONE;
+				keys.put(each, new KeyBinding(each.label, code, Internals.SECTION));
+				Internals.addToControls(Minecraft.getMinecraft().gameSettings, keys.get(each));
+			}
 			KeyBinding.resetKeyBindingArrayAndHash();
 		}
-		return Keys.name(waypointKey.getKeyCode());
+		return Keys.name(keys.get(key).getKeyCode());
 	}
 
 	@Override
-	public void setControlsKey(String key) {
-		waypointKey.setKeyCode(Keys.code(key));
+	public void setControlsKey(ModKey key, String name) {
+		keys.get(key).setKeyCode(Keys.code(name));
 	}
 
 	@Override
