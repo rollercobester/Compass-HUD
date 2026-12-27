@@ -13,9 +13,9 @@ One jar runs on every supported version and loader:
 
 | Loader | Minecraft |
 | --- | --- |
-| Forge | 1.7.10 – 26.4 |
-| Fabric and Quilt | 1.14 – 26.4 |
-| NeoForge | 1.20.2 – 26.4 |
+| Forge | 1.7.10 – 26.4.1 |
+| Fabric and Quilt | 1.14 – 26.4.1 |
+| NeoForge | 1.20.2 – 26.4.1 |
 
 Fabric API is not needed. Minecraft 1.13 and 1.13.1 are not supported, because neither Forge nor Fabric exists for them.
 
