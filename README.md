@@ -96,7 +96,7 @@ If the newest adapter still works, raise the version limits in `mc_range` (`grad
 ./launch.sh --list
 ```
 
-Fabric and Quilt launches include Mod Menu, except Quilt on 1.14 and 26.4, which cannot load it. Fabric 1.14 runs an older Fabric Loader, because its Mod Menu needs one. Loader and Mod Menu versions for these launches are in `launch/versions.properties`. Forge up to 1.20.4 goes through `launch/legacy-forge`, which runs the official Forge installer, because the Gradle plugins for those versions no longer start the game reliably. Its game directories are under `launch/legacy-forge/runs`.
+Fabric and Quilt launches include Mod Menu, except Quilt on 1.14, which cannot load it. On 26.4, Quilt only loads it because the launch drops a requirement for a newer Fabric Loader. Fabric 1.14 runs an older Fabric Loader, because its Mod Menu needs one. Loader and Mod Menu versions for these launches are in `launch/versions.properties`. Forge up to 1.20.4 goes through `launch/legacy-forge`, which runs the official Forge installer, because the Gradle plugins for those versions no longer start the game reliably. Its game directories are under `launch/legacy-forge/runs`.
 
 ## License
 

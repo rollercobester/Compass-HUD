@@ -63,12 +63,7 @@ dependencies {
 	quiltLoader 'org.ow2.asm:asm-tree:9.10.1'
 	quiltLoader 'org.ow2.asm:asm-util:9.10.1'
 
-	// Mod Menu for 26.4 needs Fabric Loader 0.20, and Quilt Loader stands in for 0.19.5.
-	if (launchMc.startsWith('26.4')) {
-		logger.lifecycle("Launching without Mod Menu: Quilt Loader ${launchQuiltLoader} cannot load it on ${launchMc}.")
-	} else {
-		launchFabricMods.each { quiltMods it }
-	}
+	launchFabricMods.each { quiltMods it }
 }
 
 def launcher = javaToolchains.launcherFor {
@@ -85,6 +80,26 @@ tasks.register('installMods', Sync) {
 	into runDirectory.dir('mods')
 	from(launchModJar)
 	from(configurations.named('quiltMods'))
+}
+
+// The parts of Fabric API inside Mod Menu for 26.4 ask for Fabric Loader 0.20, and Quilt Loader
+// stands in for 0.19.5. They run on it all the same, so this launch drops that one requirement.
+// https://github.com/QuiltMC/quilt-loader/wiki/Dependency-Overrides
+if (launchMc.startsWith('26.4')) {
+	def overrides = [
+		schema_version: 1,
+		overrides: ['fabric-api-base', 'fabric-key-mapping-api-v1', 'fabric-lifecycle-events-v1',
+			'fabric-resource-loader-v1', 'fabric-screen-api-v1'].collect {
+			[id: it, depends: [[remove: [id: 'fabricloader', versions: '>=0.20.0']]]]
+		}
+	]
+	tasks.named('installMods') {
+		doLast {
+			def file = runDirectory.file('config/quilt-loader-overrides.json').asFile
+			file.parentFile.mkdirs()
+			file.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(overrides))
+		}
+	}
 }
 
 // Fabric Loader and the libraries it ships, which Loom puts on the classpath through
