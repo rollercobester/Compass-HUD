@@ -11,7 +11,8 @@ targets.findAll { id, target -> target.toolchain == 'forge' }.each { id, target 
 	project(":${id}").ext['loom.platform'] = 'forge'
 }
 
-def distributionJar = "${archives_base_name}-v${mod_version}+mc[${mc_range}].jar"
+// No brackets in the name: Forge 1.20.3 cannot load a jar that has them.
+def distributionJar = "${archives_base_name}-v${mod_version}+mc${mc_range}.jar"
 
 // These jars are remapped to the names the game runs on. The others already use them.
 def outputTask = { target -> target.toolchain in ['old-forge', 'forge', 'fabric'] ? 'remapJar' : 'jar' }

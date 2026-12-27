@@ -157,4 +157,14 @@ class InternalsTest {
 	private static <K> K newKey(Class<K> keyClass, ModKey key) {
 		return Internals.newKey(keyClass, key, Type.MOUSE, Type.KEYBOARD, -1);
 	}
+
+	static final class Game {
+		private final Id id = Id.parse("window");
+		final String other = "other";
+	}
+
+	@Test
+	void findsPrivateFieldsByType() {
+		assertEquals("window", Internals.fieldOfType(new Game(), Id.class).text);
+	}
 }

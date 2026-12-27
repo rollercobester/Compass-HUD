@@ -14,8 +14,9 @@ class MenuScreen extends Screen {
 	private final Screen parent;
 	final Menu menu;
 
+	/** The title is made from JSON because Forge 1.16.1 has the shorter ways under other names. */
 	MenuScreen(Screen parent, Menu menu) {
-		super(Component.nullToEmpty("Compass HUD"));
+		super(Component.Serializer.fromJson("\"Compass HUD\""));
 		this.parent = parent;
 		this.menu = menu;
 	}

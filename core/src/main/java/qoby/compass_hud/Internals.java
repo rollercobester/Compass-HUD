@@ -29,6 +29,21 @@ public final class Internals {
 	private Internals() {
 	}
 
+	/** What the only field of this type holds. */
+	public static <T> T fieldOfType(Object owner, Class<T> type) {
+		try {
+			for (Field field : owner.getClass().getDeclaredFields()) {
+				if (field.getType() == type) {
+					field.setAccessible(true);
+					return type.cast(field.get(owner));
+				}
+			}
+		} catch (IllegalAccessException e) {
+			throw new IllegalStateException("Unable to read the " + type.getName(), e);
+		}
+		throw new IllegalStateException("Unable to find the " + type.getName());
+	}
+
 	/**
 	 * 1.13+: one of the mod's keys, for addToControls.
 	 *

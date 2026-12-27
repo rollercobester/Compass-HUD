@@ -52,15 +52,17 @@ final class Era {
 		}
 	}
 
-	/** It moved in 1.14. */
+	/** It moved in one of the Forge versions for 1.14. */
 	@SuppressWarnings("unchecked")
 	static Class<Event> tickEvent() {
-		String name = "net.minecraftforge.%s.TickEvent$ClientTickEvent";
-		try {
-			return (Class<Event>) Class.forName(String.format(name, BEFORE_1_14 ? "fml.common.gameevent" : "event"));
-		} catch (ClassNotFoundException e) {
-			throw new IllegalStateException("Unable to tell when the game ticks", e);
+		for (String place : new String[]{"event", "fml.common.gameevent"}) {
+			try {
+				return (Class<Event>) Class.forName("net.minecraftforge." + place + ".TickEvent$ClientTickEvent");
+			} catch (ClassNotFoundException e) {
+				// Try the next.
+			}
 		}
+		throw new IllegalStateException("Unable to tell when the game ticks");
 	}
 
 	static String dimension() {

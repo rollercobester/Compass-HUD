@@ -5,9 +5,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.world.entity.Entity;
 import qoby.compass_hud.CompassHud;
+import qoby.compass_hud.Internals;
 import qoby.compass_hud.settings.Menu;
 
 public final class Canvas extends LegacyCanvas {
+	/** Private from 1.15, where the method that replaces it is new. */
+	private static final Window WINDOW = Internals.fieldOfType(Minecraft.getInstance(), Window.class);
+
 	private final Font font;
 
 	private Canvas(Font font, Window window, double guiScale) {
@@ -22,8 +26,7 @@ public final class Canvas extends LegacyCanvas {
 		if (camera == null || minecraft.options.hideGui) {
 			return;
 		}
-		Window window = minecraft.window;
-		Canvas canvas = new Canvas(minecraft.font, window, window.getGuiScale());
+		Canvas canvas = new Canvas(minecraft.font, WINDOW, WINDOW.getGuiScale());
 		canvas.begin();
 		CompassHud.render(canvas, camera.getViewYRot(partialTick), partialTick);
 		canvas.end();
@@ -32,9 +35,8 @@ public final class Canvas extends LegacyCanvas {
 	/** Draws a menu and tells it where the mouse is, given in GUI pixels. */
 	static void drawMenu(Menu menu, int mouseX, int mouseY, boolean mouseDown) {
 		Minecraft minecraft = Minecraft.getInstance();
-		Window window = minecraft.window;
-		double guiScale = window.getGuiScale();
-		Canvas canvas = new Canvas(minecraft.font, window, guiScale);
+		double guiScale = WINDOW.getGuiScale();
+		Canvas canvas = new Canvas(minecraft.font, WINDOW, guiScale);
 		canvas.begin();
 		menu.render(canvas, (int) (mouseX * guiScale), (int) (mouseY * guiScale), mouseDown);
 		canvas.end();
