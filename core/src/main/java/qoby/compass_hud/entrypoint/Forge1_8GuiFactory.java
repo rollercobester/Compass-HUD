@@ -8,10 +8,10 @@ import qoby.compass_hud.CompassHud;
 import java.util.Set;
 
 /**
- * The Config button in Forge's mod list on 1.8 - 1.12.2, named in ForgeEntrypoint's annotation.
+ * The Config button in Forge's mod list on 1.8 - 1.12.2, named in the annotations of Forge1_8Entrypoint and Forge1_9Entrypoint.
  * 1.12 replaced the class with a method that makes the screen, so both are here.
  */
-public class ForgeGuiFactory implements IModGuiFactory {
+public class Forge1_8GuiFactory implements IModGuiFactory {
 	@Override
 	public void initialize(Minecraft minecraft) {
 	}

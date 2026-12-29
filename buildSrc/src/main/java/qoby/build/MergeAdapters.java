@@ -3,7 +3,6 @@ package qoby.build;
 import org.gradle.api.DefaultTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.file.DirectoryProperty;
-import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.provider.MapProperty;
 import org.gradle.api.tasks.CacheableTask;
 import org.gradle.api.tasks.Input;
@@ -38,7 +37,7 @@ import java.util.jar.JarFile;
 /**
  * Every adapter uses the same class names, so they cannot share a jar as they are. This moves
  * each one into a package named after its target (adapter.Adapter to adapter.forge_1_8.Adapter)
- * and writes the index the mod reads at startup to pick one.
+ * and writes the index the mod reads at startup to pick the running loader's.
  */
 @CacheableTask
 public abstract class MergeAdapters extends DefaultTask {
@@ -56,9 +55,9 @@ public abstract class MergeAdapters extends DefaultTask {
 		return getJars().get().values();
 	}
 
-	/** Target id to "loader,loader|first Minecraft version". */
+	/** Target id to "loader,loader". */
 	@Input
-	public abstract MapProperty<String, String> getSelectors();
+	public abstract MapProperty<String, String> getLoaders();
 
 	@OutputDirectory
 	public abstract DirectoryProperty getOutput();
@@ -67,10 +66,10 @@ public abstract class MergeAdapters extends DefaultTask {
 	public void merge() throws IOException {
 		Path out = getOutput().get().getAsFile().toPath();
 		getProject().delete(out);
-		StringBuilder index = new StringBuilder("# target|loaders|first Minecraft version|mixins\n");
+		StringBuilder index = new StringBuilder("# target|loaders|mixins\n");
 		for (Map.Entry<String, File> jar : new TreeMap<>(getJars().get()).entrySet()) {
 			List<String> mixins = merge(jar.getKey(), jar.getValue(), out);
-			index.append(jar.getKey()).append('|').append(getSelectors().get().get(jar.getKey()))
+			index.append(jar.getKey()).append('|').append(getLoaders().get().get(jar.getKey()))
 					.append('|').append(String.join(",", mixins)).append('\n');
 		}
 		Files.write(out.resolve("compass_hud.targets"), index.toString().getBytes(StandardCharsets.UTF_8));

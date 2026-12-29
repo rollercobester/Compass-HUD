@@ -18,6 +18,6 @@
   },
   "mixins": ["compass_hud.mixins.json"],
   "depends": {
-    "minecraft": ">=1.14 <27"
+    "minecraft": ">=${first} <${before}-"
   }
 }

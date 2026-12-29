@@ -10,34 +10,30 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** One adapter in the jar. The build writes the list from gradle/targets.json. */
+/** One adapter in the jar. The build writes the list, with one adapter for each loader. */
 public final class Target {
 	public final String id;
 	public final List<String> mixins;
 	private final List<String> loaders;
-	private final String from;
 
-	private Target(String id, List<String> loaders, String from, List<String> mixins) {
+	private Target(String id, List<String> loaders, List<String> mixins) {
 		this.id = id;
 		this.loaders = loaders;
-		this.from = from;
 		this.mixins = mixins;
 	}
 
-	/** The adapter for the running game, or null if this loader has none that old. */
+	/** The adapter for the running loader. */
 	public static Target current() {
-		return select(load(), Platform.current().id, Platform.current().minecraftVersion());
+		return select(load(), Platform.current().id);
 	}
 
-	static Target select(List<Target> targets, String loader, String minecraft) {
-		Target best = null;
+	static Target select(List<Target> targets, String loader) {
 		for (Target target : targets) {
-			if (target.loaders.contains(loader) && compare(target.from, minecraft) <= 0
-					&& (best == null || compare(target.from, best.from) > 0)) {
-				best = target;
+			if (target.loaders.contains(loader)) {
+				return target;
 			}
 		}
-		return best;
+		throw new IllegalStateException("This jar is not for " + loader);
 	}
 
 	static List<Target> parse(BufferedReader reader) throws IOException {
@@ -48,7 +44,7 @@ public final class Target {
 				continue;
 			}
 			String[] parts = line.split("\\|", -1);
-			targets.add(new Target(parts[0], split(parts[1]), parts[2], split(parts[3])));
+			targets.add(new Target(parts[0], split(parts[1]), split(parts[2])));
 		}
 		return targets;
 	}
@@ -67,30 +63,5 @@ public final class Target {
 
 	private static List<String> split(String list) {
 		return list.isEmpty() ? Collections.<String>emptyList() : Arrays.asList(list.split(","));
-	}
-
-	static int compare(String left, String right) {
-		int[] a = numbers(left);
-		int[] b = numbers(right);
-		for (int i = 0; i < Math.max(a.length, b.length); i++) {
-			int order = Integer.compare(i < a.length ? a[i] : 0, i < b.length ? b[i] : 0);
-			if (order != 0) {
-				return order;
-			}
-		}
-		return 0;
-	}
-
-	/** 1.21.4 to {1, 21, 4}. Anything after the numbers, such as -rc1, is ignored. */
-	private static int[] numbers(String version) {
-		String[] parts = version.split("[^0-9.]", 2)[0].split("\\.");
-		int[] numbers = new int[parts.length];
-		for (int i = 0; i < parts.length; i++) {
-			if (parts[i].isEmpty()) {
-				throw new IllegalArgumentException("Bad Minecraft version: " + version);
-			}
-			numbers[i] = Integer.parseInt(parts[i]);
-		}
-		return numbers;
 	}
 }

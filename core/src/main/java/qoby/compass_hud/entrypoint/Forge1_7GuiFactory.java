@@ -7,8 +7,8 @@ import qoby.compass_hud.CompassHud;
 
 import java.util.Set;
 
-/** The Config button in Forge's mod list on 1.7.10, named in OldForgeEntrypoint's annotation. */
-public class OldForgeGuiFactory implements IModGuiFactory {
+/** The Config button in Forge's mod list on 1.7.10, named in Forge1_7Entrypoint's annotation. */
+public class Forge1_7GuiFactory implements IModGuiFactory {
 	@Override
 	public void initialize(Minecraft minecraft) {
 	}

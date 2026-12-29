@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** Conditional mixins: the jar carries every version's, and only the running target's are applied. */
+/** Conditional mixins: the jar carries every loader's, and only the running one's are applied. */
 public final class MixinPlugin implements IMixinConfigPlugin {
 	@Override
 	public void onLoad(String mixinPackage) {
@@ -23,10 +23,8 @@ public final class MixinPlugin implements IMixinConfigPlugin {
 	public List<String> getMixins() {
 		List<String> mixins = new ArrayList<>();
 		Target target = Target.current();
-		if (target != null) {
-			for (String mixin : target.mixins) {
-				mixins.add(target.id + "." + mixin);
-			}
+		for (String mixin : target.mixins) {
+			mixins.add(target.id + "." + mixin);
 		}
 		return mixins;
 	}

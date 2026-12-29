@@ -11,7 +11,7 @@ usage() {
 Usage: ./launch.sh <fabric|quilt|forge|neoforge> <version> [--no-build]
        ./launch.sh --list
 
-Builds the jar, then launches that Minecraft version with it. Each version keeps
+Builds the jar for that Minecraft version, then launches the game with it. Each version keeps
 its own game directory under launch/<loader>/runs/ (launch/legacy-forge/runs/ for
 Forge up to 1.20.4).
 
@@ -105,11 +105,25 @@ case "$loader" in
 		;;
 esac
 
+# The newest jar that does not start after this version.
+first=""
+last=""
+while IFS='=' read -r jar_first jar_last; do
+	if [[ "$jar_first" =~ ^[0-9] && "$(printf '%s\n' "$jar_first" "$version" | sort -V | head -n 1)" == "$jar_first" ]]; then
+		first="$jar_first"
+		last="$jar_last"
+	fi
+done < <(tr -d '\r' <"$ROOT/gradle/jars.properties")
+
 if [[ "$no_build" -eq 0 ]]; then
-	./gradlew modJar
+	./gradlew "jar_$first"
 fi
 
-jar="$ROOT/build/libs/$(property archives_base_name)-v$(property mod_version)+mc$(property mc_range).jar"
+range="$first"
+if [[ "$last" != "$first" ]]; then
+	range="$first-$last"
+fi
+jar="$ROOT/build/libs/$(property archives_base_name)-v$(property mod_version)+mc$range.jar"
 if [[ ! -f "$jar" ]]; then
 	echo "$jar does not exist. Run without --no-build." >&2
 	exit 1

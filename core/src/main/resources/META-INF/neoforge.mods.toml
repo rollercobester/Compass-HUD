@@ -17,6 +17,6 @@ config="compass_hud.mixins.json"
 [[dependencies.${id}]]
 modId="minecraft"
 type="required"
-versionRange="[1.20.5,27)"
+versionRange="[${first},${before})"
 ordering="NONE"
 side="CLIENT"

@@ -9,13 +9,15 @@ A rolling compass strip at the top of the screen, in the style of Rust's. Client
 - Boss bars move down to make room for it
 - Waypoints, shown on the compass and in the world
 
-One jar runs on every supported version and loader:
+Supported versions:
 
 | Loader | Minecraft |
 | --- | --- |
 | Forge | 1.7.10 – 26.4.1 |
 | Fabric and Quilt | 1.14 – 26.4.1 |
 | NeoForge | 1.20.2 – 26.4.1 |
+
+Each jar is for a group of Minecraft versions, given in its name, and works on every loader those versions have. For Minecraft 1.21.4, that is `compass-hud-v1.0.0+mc1.21-1.21.5.jar`.
 
 Fabric API is not needed. Minecraft 1.13 and 1.13.1 are not supported, because neither Forge nor Fabric exists for them.
 
@@ -70,24 +72,25 @@ The settings are stored in `config/compass-hud.json`, which can also be edited b
 ./gradlew build
 ```
 
-The jar is written to `build/libs`. Gradle needs Java 17 or newer to start and downloads Java 25 for itself. The first build also downloads and sets up about twenty copies of Minecraft, so it takes several minutes.
+The jars are written to `build/libs`, one for each group of Minecraft versions. To build just one, name its first version, like `./gradlew jar_1.21`. Gradle needs Java 17 or newer to start and downloads Java 25 for itself. The first build also downloads and sets up about twenty copies of Minecraft, so it takes several minutes.
 
-## How one jar covers every version
+## How the jars are put together
 
 - `core/` has everything that does not touch Minecraft: the loader entrypoints, the config, the settings menu, the waypoints, and the compass drawing. It draws through `HudCanvas`, which has two drawing calls.
 - `adapters/` has one small project per era of Minecraft's HUD code. Each implements `HudCanvas`, hooks into the HUD, and wraps the settings menu in a `Screen`. Code that several eras share is in `adapters/shared/`.
 - `gradle/targets.json` lists the adapters: which loaders and versions each one is for, and what it is compiled against.
-- The build moves each adapter into its own package and writes an index into the jar. At startup the mod picks the newest adapter that is not newer than the running game. `MixinPlugin` does the same for mixins.
+- `gradle/jars.properties` lists the jars by the first and last version each is for. A jar has one adapter per loader, so there is a new one wherever any loader changes to another adapter. The build fails if one is missing.
+- Each jar gets `core/`, its adapters, and only the entrypoints and metadata its loaders read. The build moves each adapter into its own package and writes an index into the jar. At startup the mod picks the running loader's adapter. `MixinPlugin` does the same for mixins.
 
 Everything is compiled to Java 8 bytecode, because old Forge reads every class in the jar and crashes on newer ones. The build fails if a newer class gets in.
 
 ### Adding a version
 
-If the newest adapter still works, raise the version limits in `mc_range` (`gradle.properties`), `fabric.mod.json` and the two `mods.toml` files. If Minecraft changed something an adapter uses, copy the closest folder in `adapters/`, fix it, and add it to `gradle/targets.json` with the first version it is for.
+If the newest adapter still works, raise the last version in `gradle/jars.properties`. If Minecraft changed something an adapter uses, copy the closest folder in `adapters/`, fix it, add it to `gradle/targets.json` with the first version it is for, and add a line for its jar to `gradle/jars.properties`.
 
 ## Testing
 
-`./launch.sh` builds the jar and starts a real game with it. Each version keeps its own game directory under `launch/<loader>/runs`.
+`./launch.sh` builds the jar for a version and starts a real game with it. Each version keeps its own game directory under `launch/<loader>/runs`.
 
 ```bash
 ./launch.sh forge 1.8.9

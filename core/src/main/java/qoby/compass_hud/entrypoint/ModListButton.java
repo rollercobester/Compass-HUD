@@ -19,10 +19,6 @@ final class ModListButton {
 	}
 
 	static void register(String loaderPackage) {
-		if (findAny(loaderPackage + ".fml.ModLoadingContext") == null) {
-			// Forge until 1.12.2 uses ForgeGuiFactory instead.
-			return;
-		}
 		try {
 			Class<?> oldPoints = findAny("net.minecraftforge.fml.ExtensionPoint");
 			if (oldPoints != null) {

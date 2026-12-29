@@ -1,4 +1,5 @@
 import groovy.json.JsonSlurper
+import org.gradle.util.GradleVersion
 
 plugins {
 	id 'base'
@@ -11,46 +12,119 @@ targets.findAll { id, target -> target.toolchain == 'forge' }.each { id, target 
 	project(":${id}").ext['loom.platform'] = 'forge'
 }
 
-// No brackets in the name: Forge 1.20.3 cannot load a jar that has them.
-def distributionJar = "${archives_base_name}-v${mod_version}+mc${mc_range}.jar"
-
 // These jars are remapped to the names the game runs on. The others already use them.
 def outputTask = { target -> target.toolchain in ['old-forge', 'forge', 'fabric'] ? 'remapJar' : 'jar' }
+def hasMixins = { target -> target?.shared?.any { it.startsWith('mixin-') } }
 
-def mergeAdapters = tasks.register('mergeAdapters', qoby.build.MergeAdapters) {
-	description = 'Moves every adapter into its own package and writes the target index.'
-	output = layout.buildDirectory.dir('merged')
-	targets.each { id, target ->
-		dependsOn ":${id}:${outputTask(target)}"
-		jars.put(id, file("adapters/${id}/build/libs/${id}-${mod_version}.jar"))
-		selectors.put(id, "${target.loaders.join(',')}|${target.from}".toString())
+// Classes from core's entrypoint package. Old Forge had different ones; the rest go by loader.
+def entrypoints = [
+	forge_1_7: ['Forge1_7Entrypoint', 'Forge1_7GuiFactory'],
+	forge_1_8: ['Forge1_8Entrypoint', 'Forge1_8GuiFactory'],
+	forge_1_9: ['Forge1_9Entrypoint', 'Forge1_8GuiFactory'],
+	forge    : ['ForgeEntrypoint', 'ModListButton'],
+	neoforge : ['NeoForgeEntrypoint', 'ModListButton'],
+	fabric   : ['FabricEntrypoint', 'ModMenuAdapter', 'ModListButton']
+]
+def metadata = { String loader, String id ->
+	switch (loader) {
+		case 'fabric': return 'fabric.mod.json'
+		case 'neoforge': return id == 'neoforge_1_20_2' ? 'META-INF/mods.toml' : 'META-INF/neoforge.mods.toml'
+		default: return id in ['forge_1_7', 'forge_1_8', 'forge_1_9'] ? 'mcmod.info' : 'META-INF/mods.toml'
 	}
 }
 
-tasks.register('modJar', Jar) {
-	group = 'build'
-	description = 'The one jar for every supported Minecraft version and loader.'
-	dependsOn ':core:classes'
-	archiveFileName = distributionJar
-	destinationDirectory = layout.buildDirectory.dir('libs')
-	duplicatesStrategy = DuplicatesStrategy.FAIL
+def number = { GradleVersion.version(it) }
+def lastVersions = new Properties()
+file('gradle/jars.properties').withInputStream { lastVersions.load(it) }
+def firstVersions = lastVersions.keySet().sort { number(it) }
 
-	from('core/build/classes/java/main')
-	from('core/build/resources/main')
-	from(mergeAdapters)
-	from('LICENSE') {
-		rename { "${it}_${archives_base_name}" }
+def modJars = tasks.register('modJars') {
+	group = 'build'
+	description = 'One jar for each group of Minecraft versions, for every loader.'
+}
+
+firstVersions.eachWithIndex { first, i ->
+	def before = i + 1 < firstVersions.size() ? firstVersions[i + 1] : '27.0'
+
+	// Loader to the one adapter it uses in this jar.
+	def ids = [:]
+	['forge', 'neoforge', 'fabric'].each { loader ->
+		def started = targets.findAll { id, target -> loader in target.loaders && number(target.from) < number(before) }
+				.keySet().sort { number(targets[it].from) }
+		def used = started.findAll { number(targets[it].from) > number(first) } +
+				started.findAll { number(targets[it].from) <= number(first) }.takeRight(1)
+		if (used.size() > 1) {
+			throw new GradleException("The ${first} jar needs ${used} for ${loader}. Split it in gradle/jars.properties.")
+		}
+		if (used) {
+			ids[loader] = used[0]
+		}
 	}
-	manifest {
-		attributes(
-			'MixinConfigs': 'compass_hud.mixins.json',
-			'Implementation-Version': mod_version
-		)
+
+	def merge = tasks.register("merge_${first}", qoby.build.MergeAdapters) {
+		description = "Moves the adapters for ${first} into their own packages and writes their index."
+		output = layout.buildDirectory.dir("merged/${first}")
+		ids.values().toUnique().each { id ->
+			dependsOn ":${id}:${outputTask(targets[id])}"
+			jars.put(id, file("adapters/${id}/build/libs/${id}-${mod_version}.jar"))
+			loaders.put(id, targets[id].loaders.join(','))
+		}
 	}
+
+	def modJar = tasks.register("jar_${first}", Jar) {
+		group = 'build'
+		description = "The jar for Minecraft ${first} to ${lastVersions[first]}."
+		dependsOn ':core:classes'
+		// No brackets in the name: Forge 1.20.3 cannot load a jar that has them.
+		def range = [first, lastVersions[first]].toUnique().join('-')
+		archiveFileName = "${archives_base_name}-v${mod_version}+mc${range}.jar"
+		destinationDirectory = layout.buildDirectory.dir('libs')
+		duplicatesStrategy = DuplicatesStrategy.FAIL
+
+		def anyMixins = ids.values().any { hasMixins(targets[it]) }
+		from('core/build/classes/java/main') {
+			exclude 'qoby/compass_hud/entrypoint/**'
+			if (!anyMixins) {
+				exclude '**/MixinPlugin.class'
+			}
+		}
+		from('core/build/classes/java/main') {
+			ids.each { loader, id ->
+				(entrypoints[id] ?: entrypoints[loader]).each {
+					include "qoby/compass_hud/entrypoint/${it}.class", "qoby/compass_hud/entrypoint/${it}\$*.class"
+				}
+			}
+		}
+		def props = [id: mod_id, name: mod_name, version: mod_version, description: mod_description, first: first, before: before]
+		inputs.properties(props)
+		from('core/src/main/resources') {
+			include 'compass_hud.png'
+			if (anyMixins) {
+				include 'compass_hud.mixins.json'
+			}
+		}
+		from('core/src/main/resources') {
+			include 'pack.mcmeta'
+			include ids.collect { loader, id -> metadata(loader, id) }
+			expand props
+		}
+		from(merge)
+		from('LICENSE') {
+			rename { "${it}_${archives_base_name}" }
+		}
+		manifest {
+			attributes('Implementation-Version': mod_version)
+			// Only Forge looks here. The others have it in their own metadata.
+			if (hasMixins(targets[ids.forge])) {
+				attributes('MixinConfigs': 'compass_hud.mixins.json')
+			}
+		}
+	}
+	modJars.configure { dependsOn modJar }
 }
 
 tasks.named('assemble') {
-	dependsOn 'modJar'
+	dependsOn modJars
 }
 tasks.named('check') {
 	dependsOn ':core:test'

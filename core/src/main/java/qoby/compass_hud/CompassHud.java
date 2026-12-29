@@ -45,17 +45,13 @@ public final class CompassHud {
 			return false;
 		}
 		Target target = Target.current();
-		if (target == null) {
-			LOGGER.error("No adapter for Minecraft {} on {}", platform.minecraftVersion(), platform.id);
-			return false;
-		}
 		try {
 			adapter = (GameAdapter) Class.forName("qoby.compass_hud.adapter." + target.id + ".Adapter")
 					.getConstructor().newInstance();
 		} catch (ReflectiveOperationException e) {
 			throw new IllegalStateException("Unable to start the " + target.id + " adapter", e);
 		}
-		LOGGER.info("Using the {} adapter for Minecraft {} on {}", target.id, platform.minecraftVersion(), platform.id);
+		LOGGER.info("Using the {} adapter on {}", target.id, platform.id);
 		return true;
 	}
 

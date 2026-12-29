@@ -45,14 +45,6 @@ configurations.matching { it.name in ['testCompileClasspath', 'testRuntimeClassp
 	attributes.attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 25)
 }
 
-processResources {
-	def props = [id: mod_id, name: mod_name, version: mod_version, description: mod_description]
-	inputs.properties(props)
-	filesMatching(['fabric.mod.json', 'mcmod.info', 'META-INF/*.toml', 'pack.mcmeta']) {
-		expand props
-	}
-}
-
 test {
 	useJUnitPlatform()
 }
